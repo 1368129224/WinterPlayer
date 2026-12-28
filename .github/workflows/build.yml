@@ -23,7 +23,7 @@ env:
   GOSUMDB: sum.golang.org
   PYTHONUTF8: '1'
   # 以下均为仓库变量（Settings › Variables），留空即关闭对应功能：
-  # UPDATE_SERVER_URL 供「检查更新」读取 /v1/latest，不发送任何设备信息。
+  # UPDATE_SERVER_URL 供「检查更新」读取 /v1/latest，以及启动后后台上报设备遥测 /v1/telemetry。
   UPDATE_SERVER_URL: ${{ vars.UPDATE_SERVER_URL }}
   MODULE_UPDATE_URL: ${{ vars.MODULE_UPDATE_URL }}
   MODULE_UPDATE_PUBLIC_KEY: ${{ vars.MODULE_UPDATE_PUBLIC_KEY }}

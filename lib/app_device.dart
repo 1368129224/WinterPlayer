@@ -94,6 +94,23 @@ class AppDevice {
     }
   }
 
+  static Future<Map<String, Object?>> collectTelemetry() async {
+    if (defaultTargetPlatform != TargetPlatform.android) return const {};
+    try {
+      final data = await channel
+          .invokeMapMethod<String, dynamic>('telemetry')
+          .timeout(const Duration(seconds: 5));
+      if (data == null) return const {};
+      return Map<String, Object?>.from(data);
+    } on PlatformException {
+      return const {};
+    } on MissingPluginException {
+      return const {};
+    } on TimeoutException {
+      return const {};
+    }
+  }
+
   static const scaleAuto = 0;
   static const scaleSystem = -1;
 

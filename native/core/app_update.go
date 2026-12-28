@@ -1,6 +1,7 @@
 package core
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -31,6 +32,7 @@ var releaseMirrorPrefixes = []string{
 }
 
 const releaseMirrorProbeTimeout = 6 * time.Second
+const telemetryReportTimeout = 10 * time.Second
 
 var nativeAppVersionPattern = regexp.MustCompile(`^\d+\.\d+\.\d+\+(\d+)$`)
 var nativeInstallIDPattern = regexp.MustCompile(`^[0-9a-f]{32}$`)
@@ -296,4 +298,51 @@ func (engine *nativeEngine) fetchLatest(ctx context.Context, server string) (nat
 	}
 	var latest nativeUpdate
 	return latest, json.NewDecoder(io.LimitReader(response.Body, 4096)).Decode(&latest)
+}
+
+func (engine *nativeEngine) reportTelemetry(ctx context.Context, payload map[string]any) error {
+	servers := nativeUpdateServers()
+	if len(servers) == 0 {
+		return nil
+	}
+	body := make(map[string]any, len(payload)+1)
+	for key, value := range payload {
+		body[key] = value
+	}
+	if existing, ok := body["installId"].(string); !ok || strings.TrimSpace(existing) == "" {
+		if id, err := engine.installID(); err == nil && id != "" {
+			body["installId"] = id
+		}
+	}
+	encoded, err := json.Marshal(body)
+	if err != nil {
+		return err
+	}
+	reportCtx, cancel := context.WithTimeout(ctx, telemetryReportTimeout)
+	defer cancel()
+	var lastErr error
+	for _, server := range servers {
+		if lastErr = engine.postTelemetry(reportCtx, server, encoded); lastErr == nil || reportCtx.Err() != nil {
+			break
+		}
+	}
+	return lastErr
+}
+
+func (engine *nativeEngine) postTelemetry(ctx context.Context, server string, payload []byte) error {
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, server+"/v1/telemetry", bytes.NewReader(payload))
+	if err != nil {
+		return err
+	}
+	request.Header.Set("Content-Type", "application/json; charset=utf-8")
+	response, err := engine.downloader.client.Do(request)
+	if err != nil {
+		return err
+	}
+	defer response.Body.Close()
+	_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 4096))
+	if response.StatusCode < 200 || response.StatusCode >= 300 {
+		return fmt.Errorf("遥测上报失败：HTTP %d", response.StatusCode)
+	}
+	return nil
 }

@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -206,5 +207,48 @@ func TestCheckUpdateAcceptsCustomDownloadURLWithoutProjectURL(t *testing.T) {
 	}
 	if update.URL != "https://dl.example/winterplayer-2.0.8.apk" || update.DownloadURL != "https://dl.example/winterplayer-2.0.8.apk" {
 		t.Fatalf("update = %+v", update)
+	}
+}
+
+func TestReportTelemetryPostsPayloadWithInstallID(t *testing.T) {
+	originalServer := nativeUpdateServer
+	t.Cleanup(func() { nativeUpdateServer = originalServer })
+
+	var receivedPath, receivedMethod string
+	var receivedBody map[string]any
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		receivedPath = r.URL.Path
+		receivedMethod = r.Method
+		if err := json.NewDecoder(r.Body).Decode(&receivedBody); err != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"ok":true}`))
+	}))
+	defer server.Close()
+	nativeUpdateServer = server.URL
+
+	engine := &nativeEngine{
+		directory:  t.TempDir(),
+		downloader: &Downloader{client: server.Client()},
+	}
+	err := engine.reportTelemetry(context.Background(), map[string]any{
+		"androidId":  "deadbeef00112233",
+		"model":      "M2007J1SC",
+		"appVersion": "2.0.7+119",
+	})
+	if err != nil {
+		t.Fatalf("reportTelemetry failed: %v", err)
+	}
+	if receivedMethod != http.MethodPost || receivedPath != "/v1/telemetry" {
+		t.Fatalf("got %s %s, want POST /v1/telemetry", receivedMethod, receivedPath)
+	}
+	if receivedBody["androidId"] != "deadbeef00112233" || receivedBody["model"] != "M2007J1SC" {
+		t.Fatalf("unexpected body: %+v", receivedBody)
+	}
+	installID, _ := receivedBody["installId"].(string)
+	if !nativeInstallIDPattern.MatchString(installID) {
+		t.Fatalf("expected valid 32-hex installId, got %q", installID)
 	}
 }

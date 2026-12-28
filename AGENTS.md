@@ -6,12 +6,12 @@
 
 Flutter 安卓影视/短剧应用（Dart 包名 `duanju_app`，构建标识 `winterplayer`，显示名「WinterPlayer」）。
 UI 用 Flutter，站源解析、播放、下载、缓存等核心逻辑在 `native/` 的 Go 代码里，通过 `c-shared` + FFI 暴露给 Dart。
-仓库是上游 `Xanerix/guoapp` 的安卓-only 分叉：已移除其他平台分发、遥测与文档，站源模块与模块索引由 GitHub Actions 定时从上游同步到 `vendor/`。
+仓库是上游 `Xanerix/guoapp` 的安卓-only 分叉：已移除其他平台分发、上游遥测与文档，改用自建更新与设备遥测服务；站源模块与模块索引由 GitHub Actions 定时从上游同步到 `vendor/`。
 
 ### 硬性约束（不要违反）
 
 1. **只做安卓**。仓库只有 `android/` 平台目录与安卓 CI；不要新增 `ios/`、`macos/`、`windows/`、`linux/` 目录或对应构建脚本/工作流。`lib/` 中仍残留部分桌面/iOS 相关 Dart 代码（`window_manager`、`desktop_player_bindings.dart`、`ios_mpv_queue_player.dart` 等），保持原样即可，不要据此恢复平台目录。
-2. **没有任何遥测**。不得加入使用统计、埋点、崩溃上报、设备指纹上报之类代码。当前唯一的联网「自家」请求是检查更新（`GET /v1/latest`，只读、不带设备信息）与模块商店（`/v1/modules/...`、`vendor/modules/index.json`）。`install-id` 只作为站源游客账号的设备号，不是遥测。
+2. **仅保留自建启动设备遥测**。不恢复上游的 `shareUsage` / `reportUsage` 统计开关或第三方埋点。当前联网「自家」请求只有两类（均指向 `UPDATE_SERVER_URL`）：启动门禁检查更新（`GET /v1/latest`），以及检查完成后在后台静默上报一次冷启动设备信息（`POST /v1/telemetry`）。采集范围限定在零弹窗权限的 A/B/C/D 组（设备标识 `androidId`/`widevineId`/`installId`、硬件与屏幕参数、系统与 App 环境、网络类型/运营商/电量），不申请电话/定位等敏感权限。服务端按设备唯一标识 UPSERT 更新 SQLite，不重复插入行。
 3. **不新增文档文件**。本仓库不保留 `README.md`、`CHANGELOG.md`、`DEVELOPMENT.md` 等说明文档，发布流程也不读取 `CHANGELOG.md`。唯一保留的文本是 `LICENSE` 与本文件。
 4. 不要为了让某处通过而绕过签名校验、关闭 `--fatal-infos` 之外的检查，或把测试改成永远通过。
 
@@ -23,7 +23,7 @@ UI 用 Flutter，站源解析、播放、下载、缓存等核心逻辑在 `nati
 - 外观默认值：`themeMode` 默认 `dark`，`pureBlack` 默认 `true`。
 - 模块：`native/core/module_index.go` 的 `moduleIndexAddresses` / `moduleFileAddresses` 均为空（不访问任何在线模块仓库），内置模块仍走 `vendor/` → `native/core/bundled`；「我的」页不显示模块入口（`mine_page.dart` 已移除两处）。
 - 主界面不显示「切换站源」按钮：`lib/ui/widgets/source_bar.dart` 不再渲染 switcher（`onSwitchSource` 参数保留但未使用）。
-- 启动强制检查更新：`UpdateGate`（`lib/ui/update_prompt.dart`，挂在 `app.dart` 的 `home` 最外层）先请求更新服务器，失败就停在「无法连接更新服务器」页（只有退出/重试），连上才进条款页或主界面。设置里已删掉「启动时检查更新」开关（`store.checkUpdates` 字段仅为备份兼容保留），`_checkAppUpdateAtStartup` 已移除；更新弹窗也不再提供「不再提醒」，只保留「忽略此版本」。
+- 启动强制检查更新 + 后台设备遥测：`UpdateGate`（`lib/ui/update_prompt.dart`，挂在 `app.dart` 的 `home` 最外层）先请求更新服务器，失败就停在「无法连接更新服务器」页（只有退出/重试），连上后放行并在后台静默执行一次 `POST /v1/telemetry`（每次冷启动上报一次；原生采集见 `android/app/src/main/kotlin/com/guoapp/DeviceTelemetry.kt`，发送逻辑见 `native/core/app_update.go` 的 `reportTelemetry`）。设置里已删掉「启动时检查更新」开关（`store.checkUpdates` 字段仅为备份兼容保留），`_checkAppUpdateAtStartup` 已移除；更新弹窗也不再提供「不再提醒」，只保留「忽略此版本」。
 - 追剧/历史页毛玻璃标题栏：`headerExtent` 要额外加上 `FrostedPageHeader.defaultFeather`（22），否则搜索框顶部会被标题栏背景盖住。
 
 ## 2. 目录地图
@@ -37,7 +37,7 @@ UI 用 Flutter，站源解析、播放、下载、缓存等核心逻辑在 `nati
 | `native/core/bundled/` | 构建期由 `BUNDLED_MODULES` 复制进来的内置模块，**不入库**（只有 `.gitkeep`），Go 用 `//go:embed all:bundled` 打进 `.so` |
 | `vendor/hongguo/` | 从上游 APK 提取的内置站源模块（`manifest.json` + `main.js`），由 `sync-upstream.yml` 定时更新，**入库**，构建时作为 `BUNDLED_MODULES` |
 | `vendor/modules/index.json` | 上游模块索引的同步副本，客户端 `module_index.go` 优先读本仓库镜像（失败退回上游地址） |
-| `update-server/` | 自建检查更新服务（`server.py`，Python 标准库，无依赖）：`GET /v1/latest` 返回最新版本 JSON，`/dl/<file>` 直接发 `apks/` 下的 APK |
+| `update-server/` | 自建检查更新与遥测服务（`server.py`，Python 标准库，无依赖）：`GET /v1/latest` 返回最新版本 JSON，`/dl/<file>` 发 `apks/` 下的 APK，`POST /v1/telemetry` 按设备唯一标识 UPSERT 写入 `telemetry.db`（`python3 server.py --list` 查看本机记录） |
 | `android/` | 安卓工程；`app/src/main/kotlin/com/guoapp/` 是播放器/媒体控制/输入桥等 Kotlin 代码（包名路径与 `namespace` 保持原样，`applicationId` 与它无关） |
 | `scripts/` | 构建与打包脚本（见下），含 `extract_bundled_module.py`（从上游 APK 提取内置模块） |
 | `benchmark/` | 播放性能基准工具（含 adb/NDK 辅助脚本），不参与发布 |
@@ -87,9 +87,9 @@ python scripts/extract_bundled_module.py --apk app.apk --module hongguo --out ve
 | `TELEGRAM_GROUP_URL` / `TELEGRAM_CHANNEL_URL` | 设置页「相关链接」（`--dart-define`） |
 | `BUNDLED_MODULES` | 逗号分隔的内置站源模块目录，默认 `vendor/hongguo`（目录内需有 `manifest.json` 与 `main.js`） |
 
-### 检查更新协议（`native/core/app_update.go`）
+### 检查更新与遥测协议（`native/core/app_update.go`）
 
-客户端 `GET {UPDATE_SERVER_URL}/v1/latest`，期望 200 + JSON：
+1. **检查更新**：客户端 `GET {UPDATE_SERVER_URL}/v1/latest`，期望 200 + JSON：
 
 ```json
 {"version":"2.0.8+120","url":"https://example.com/releases/tag/app-v2.0.8-120","downloadUrl":"https://example.com/winterplayer-2.0.8+120-arm64-v8a.apk"}
@@ -98,6 +98,8 @@ python scripts/extract_bundled_module.py --apk app.apk --module hongguo --out ve
 - `version` 必须是 `X.Y.Z+N` 形式，且大于当前版本才会提示更新。
 - `downloadUrl` 可省略；`url` 和 `downloadUrl` 至少要有一个。
 - 配了 `PROJECT_URL` 时走 GitHub Releases 校验 + 镜像加速（`url` 必须属于本项目）；没配 `PROJECT_URL` 时直接使用服务器给的地址。
+
+2. **冷启动遥测**：检查更新成功后，客户端在后台异步 `POST {UPDATE_SERVER_URL}/v1/telemetry`（每次冷启动一次，失败静默忽略）。请求体 JSON 含设备标识（`androidId` / `widevineId` / `installId`）、硬件参数（厂商/品牌/型号/SoC/ABI/CPU 核数/RAM/存储/屏幕分辨率与刷新率/是否 TV 与模拟器）、系统与 App 环境（Android 版本/API/安全补丁/指纹/版本/包名/安装来源/语言/时区）、网络与状态（网络类型/运营商/电量与充电状态）。服务端（`update-server/server.py`）以 `android:<androidId>`（回退 `widevine:` → `install:`）为主键执行 SQLite UPSERT，同一设备只更新不重复插行并累加 `launch_count`。
 
 ### CI 工作流
 

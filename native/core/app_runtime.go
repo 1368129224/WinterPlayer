@@ -107,6 +107,7 @@ type nativeInput struct {
 	File            string                  `json:"file"`
 	URL             string                  `json:"url"`
 	Token           string                  `json:"token"`
+	Telemetry       map[string]any          `json:"telemetry"`
 	Incognito       string                  `json:"incognito"`
 	Clear           bool                    `json:"clear"`
 }
@@ -577,6 +578,8 @@ func nativeDispatch(input nativeInput) (any, error) {
 		return engine.nativeCast(ctx, input)
 	case "checkUpdate":
 		return engine.checkUpdate(ctx, input.Version)
+	case "reportTelemetry":
+		return true, engine.reportTelemetry(ctx, input.Telemetry)
 	case "resolveUpdateDownload":
 		resolved, err := engine.resolveUpdateDownload(ctx, input.URL)
 		if err != nil {

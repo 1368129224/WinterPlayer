@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../app_device.dart';
 import '../app_language.dart';
 import '../app_update.dart';
 import '../core_bridge.dart';
@@ -11,9 +14,26 @@ import 'modules/module_update_prompt.dart';
 import 'widgets/focus_ring.dart';
 
 var _backgroundStarted = false;
+var _telemetryReported = false;
 const _manualCooldown = Duration(seconds: 30);
 DateTime? _lastManualCheck;
 AppUpdate? _lastManualUpdate;
+
+@visibleForTesting
+void resetStartupTelemetryForTest() => _telemetryReported = false;
+
+Future<void> _sendStartupTelemetry(
+  AppRepository repository,
+  String appVersion,
+) async {
+  if (_telemetryReported) return;
+  _telemetryReported = true;
+  try {
+    final data = Map<String, Object?>.from(await AppDevice.collectTelemetry());
+    data['appVersion'] = appVersion;
+    await repository.reportTelemetry(data);
+  } catch (_) {}
+}
 
 enum _UpdateChoice { skip, dismiss, download, mirrorDownload }
 
@@ -204,6 +224,7 @@ class _UpdateGateState extends State<UpdateGate> {
     }
     if (!mounted) return;
     setState(() => _checking = false);
+    unawaited(_sendStartupTelemetry(repository, current));
     if (update == null || update.version == widget.store.ignoredUpdate) return;
     final choice = await _askUpdate(context, current, update, manual: false);
     if (!mounted) return;

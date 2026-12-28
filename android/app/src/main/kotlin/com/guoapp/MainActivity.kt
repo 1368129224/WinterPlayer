@@ -471,6 +471,17 @@ class MainActivity : FlutterActivity() {
                                 ),
                             )
                         }
+                        "telemetry" -> {
+                            val tv = isTelevisionDevice()
+                            Thread {
+                                val snapshot = runCatching {
+                                    DeviceTelemetry.collect(this, tv)
+                                }.getOrDefault(emptyMap())
+                                Handler(Looper.getMainLooper()).post {
+                                    result.success(snapshot)
+                                }
+                            }.start()
+                        }
                         "setAppLanguage" -> {
                             val english = call.argument<String>("language") == "en"
                             if (strings.useEnglish != english) {
