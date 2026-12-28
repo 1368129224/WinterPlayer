@@ -51,7 +51,7 @@ const _backupFlagDefaults = {
   'televisionKeyboard': false,
   'historyTab': true,
   'exploreBanner': true,
-  'pureBlack': false,
+  'pureBlack': true,
   'translateContent': false,
   'blurCoversButton': true,
   'blurAllCovers': true,
@@ -757,7 +757,7 @@ class LocalStore extends ChangeNotifier {
 
   String get themeMode {
     final value = _settings['themeMode'];
-    return _themeModes.contains(value) ? value as String : 'system';
+    return _themeModes.contains(value) ? value as String : 'dark';
   }
 
   String get language {

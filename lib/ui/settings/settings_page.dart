@@ -246,10 +246,7 @@ class _SettingsPageState extends State<SettingsPage> {
       SettingsGroup.download =>
         Platform.isAndroid ? tr('画质、目录、并发与自动导出') : tr('画质、目录、VIP 集与并发'),
       SettingsGroup.network => tr('代理、并发与站源规则'),
-      SettingsGroup.data =>
-        scope.webDavSync?.configured == true
-            ? tr('WebDAV 已配置 · 备份与清理')
-            : tr('WebDAV、备份与缓存清理'),
+      SettingsGroup.data => tr('备份与缓存清理'),
       SettingsGroup.users => tr('当前：{0}', [store.profile.name]),
       SettingsGroup.about =>
         scope.version.isEmpty
@@ -932,11 +929,6 @@ class _DesktopSettingsDialogState extends State<_DesktopSettingsDialog> {
       group: SettingsGroup.network,
       title: tr('目录并发数'),
       keywords: tr('网络 并发 站源'),
-    ),
-    (
-      group: SettingsGroup.data,
-      title: tr('WebDAV 同步'),
-      keywords: tr('云同步 数据 局域网 自动同步'),
     ),
     (group: SettingsGroup.data, title: tr('导出与恢复备份'), keywords: tr('备份 恢复 数据')),
     (

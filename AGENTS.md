@@ -15,6 +15,15 @@ UI 用 Flutter，站源解析、播放、下载、缓存等核心逻辑在 `nati
 3. **不新增文档文件**。本仓库不保留 `README.md`、`CHANGELOG.md`、`DEVELOPMENT.md` 等说明文档，发布流程也不读取 `CHANGELOG.md`。唯一保留的文本是 `LICENSE` 与本文件。
 4. 不要为了让某处通过而绕过签名校验、关闭 `--fatal-infos` 之外的检查，或把测试改成永远通过。
 
+### 分叉定制（有意为之，勿恢复）
+
+- 使用条款删掉了原第 1、4、8 条（开源声明、模块自行安装、数据只存本机三条）。
+- 关于页：应用名 + 版本改用 `SettingsTile(title: appName, subtitle: 版本)`（放 trailing 会把 `WinterPlayer` 挤成竖排）；不显示「播放调试日记」、「GitHub · 原作者」、「感谢赞助」。
+- 数据页不提供 WebDAV 云同步：`_data` 不再放 `WebDavCard`，`app.dart` 不创建 `WebDavSyncController`（`webdav_card.dart` / `lan_webdav_dialog.dart` / `diary_view.dart` 暂时是未引用的孤立文件）。
+- 外观默认值：`themeMode` 默认 `dark`，`pureBlack` 默认 `true`。
+- 模块：`native/core/module_index.go` 的 `moduleIndexAddresses` / `moduleFileAddresses` 均为空（不访问任何在线模块仓库），内置模块仍走 `vendor/` → `native/core/bundled`；「我的」页不显示模块入口（`mine_page.dart` 已移除两处）。
+- 主界面不显示「切换站源」按钮：`lib/ui/widgets/source_bar.dart` 不再渲染 switcher（`onSwitchSource` 参数保留但未使用）。
+
 ## 2. 目录地图
 
 | 路径 | 作用 |

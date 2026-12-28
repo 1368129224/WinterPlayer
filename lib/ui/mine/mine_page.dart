@@ -12,7 +12,6 @@ import '../theme/app_theme.dart';
 import '../detail/detail_page.dart';
 import '../downloads/downloads_page.dart';
 import '../history/history_page.dart';
-import '../modules/modules_page.dart';
 import '../shell/app_shell.dart';
 import '../settings/settings_page.dart';
 import '../widgets/drama_tile.dart';
@@ -74,9 +73,6 @@ class MinePage extends StatelessWidget {
   Widget _userCard(BuildContext context) =>
       _UserCard(store: store, onTap: () => openUsers(context, store));
 
-  void _openModules(BuildContext context) =>
-      openPage<void>(context, (_) => ModulesPage(store: store));
-
   void _openSettings(BuildContext context) => openSettings(context, store);
 
   Widget _entries(BuildContext context) => GroupCard(
@@ -86,12 +82,6 @@ class MinePage extends StatelessWidget {
           icon: Icons.download_rounded,
           title: tr('下载'),
           onTap: () => _openDownloads(context),
-        ),
-      if (store.profile.admin)
-        SettingsTile(
-          icon: Icons.extension_outlined,
-          title: tr('模块'),
-          onTap: () => _openModules(context),
         ),
       SettingsTile(
         icon: Icons.settings_outlined,
@@ -320,21 +310,9 @@ class MinePage extends StatelessWidget {
                         ),
                       ),
                     ),
-                    if (store.profile.admin)
-                      Expanded(
-                        child: StaggerWave(
-                          wave: 3,
-                          child: _TelevisionEntry(
-                            icon: Icons.extension_outlined,
-                            title: tr('模块'),
-                            subtitle: tr('安装与管理站源模块'),
-                            onTap: () => _openModules(context),
-                          ),
-                        ),
-                      ),
                     Expanded(
                       child: StaggerWave(
-                        wave: store.profile.admin ? 4 : 3,
+                        wave: 3,
                         child: _TelevisionEntry(
                           icon: Icons.settings_outlined,
                           title: tr('设置'),

@@ -971,6 +971,7 @@ const englishTexts = <String, String>{
   '网络 并发 站源': 'network concurrency parallel source',
   '云同步 数据 局域网 自动同步': 'cloud sync data LAN auto sync',
   '备份 恢复 数据': 'backup restore data',
+  '备份与缓存清理': 'Backup and cache cleanup',
   '清理缓存 重置 数据': 'clear cache reset data',
   '版本 启动时检查更新 关于': 'version startup updates about',
   '日志 调试 关于 GitHub Telegram': 'logs debug about GitHub Telegram',

@@ -40,14 +40,6 @@ class SourceBar extends StatelessWidget {
     final form = AppScope.formFactorOf(context);
     final television = form == FormFactor.television;
     final hint = tr('在 {0} 中搜索', [source]);
-    final switcher = Builder(
-      builder: (anchor) => BarButton(
-        appearance: television ? BarAppearance.standard : BarAppearance.plain,
-        icon: Icons.public_rounded,
-        tooltip: tr('切换站源'),
-        onPressed: () => onSwitchSource(anchor),
-      ),
-    );
     final search = BarButton(
       appearance: television ? BarAppearance.standard : BarAppearance.accent,
       icon: Icons.search_rounded,
@@ -57,13 +49,7 @@ class SourceBar extends StatelessWidget {
     return switch (form) {
       FormFactor.phone || FormFactor.pad => PageHeader(
         title: source,
-        actions: [
-          ...leading,
-          switcher,
-          const SizedBox(width: 6),
-          search,
-          ...actions,
-        ],
+        actions: [...leading, search, ...actions],
       ),
       FormFactor.window => Padding(
         padding: const EdgeInsets.fromLTRB(32, 16, 32, 0),
@@ -82,9 +68,11 @@ class SourceBar extends StatelessWidget {
                       constraints: BoxConstraints(
                         maxWidth: (box.maxWidth * .32).clamp(120.0, 260.0),
                       ),
-                      child: _SourceSelector(
-                        source: source,
-                        onSwitchSource: onSwitchSource,
+                      child: Text(
+                        source,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleSmall,
                       ),
                     ),
                     Expanded(
@@ -124,58 +112,12 @@ class SourceBar extends StatelessWidget {
               source,
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
             ),
-            switcher,
             search,
             ...actions,
           ],
         ),
       ),
     };
-  }
-}
-
-class _SourceSelector extends StatelessWidget {
-  const _SourceSelector({required this.source, required this.onSwitchSource});
-
-  final String source;
-  final ValueChanged<BuildContext> onSwitchSource;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    return Tooltip(
-      message: tr('切换站源'),
-      child: OutlinedButton(
-        key: const ValueKey('desktop-source'),
-        onPressed: () => onSwitchSource(context),
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size(0, 40),
-          padding: const EdgeInsets.fromLTRB(12, 8, 9, 8),
-          foregroundColor: colors.onSurface,
-          backgroundColor: colors.surfaceContainer,
-          side: BorderSide(color: colors.outlineVariant),
-          shape: smoothShape(11),
-          textStyle: theme.textTheme.titleSmall?.copyWith(fontSize: 15),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 8,
-          children: [
-            Icon(Icons.language_rounded, size: 19, color: colors.primary),
-            Flexible(
-              child: Text(source, maxLines: 1, overflow: TextOverflow.ellipsis),
-            ),
-            Container(width: 1, height: 16, color: colors.outlineVariant),
-            Icon(
-              Icons.keyboard_arrow_down_rounded,
-              size: 18,
-              color: colors.onSurfaceVariant,
-            ),
-          ],
-        ),
-      ),
-    );
   }
 }
 

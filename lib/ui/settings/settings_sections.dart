@@ -34,11 +34,9 @@ import 'appearance_settings.dart';
 import 'backup_actions.dart';
 import 'boss_key_tile.dart';
 import 'data_card.dart';
-import 'diary_view.dart';
 import 'settings_rows.dart';
 import 'player_bindings_settings.dart';
 import 'storage_view.dart';
-import 'webdav_card.dart';
 
 enum SettingsGroup {
   appearance('外观', Icons.palette_outlined, Icons.palette_rounded),
@@ -100,10 +98,7 @@ Map<TelevisionDecoder, String> get _androidDecoders => {
   TelevisionDecoder.hardwareDirect: tr('硬解（直通）'),
 };
 List<List<(String, String)>> get _links => [
-  [
-    (tr('GitHub · 重建版'), const String.fromEnvironment('PROJECT_URL')),
-    (tr('GitHub · 原作者'), 'https://github.com/fish2018'),
-  ],
+  [(tr('GitHub · 重建版'), const String.fromEnvironment('PROJECT_URL'))],
   [
     (tr('Telegram · 交流群组'), const String.fromEnvironment('TELEGRAM_GROUP_URL')),
     (
@@ -111,7 +106,6 @@ List<List<(String, String)>> get _links => [
       const String.fromEnvironment('TELEGRAM_CHANNEL_URL'),
     ),
   ],
-  [(tr('感谢赞助 · mnyyds'), 'https://github.com/mnyyds')],
 ];
 
 class SettingsSection extends StatelessWidget {
@@ -928,9 +922,7 @@ class SettingsSection extends StatelessWidget {
   List<Widget> _data(BuildContext context) {
     final desktop = AppScope.formFactorOf(context) == FormFactor.window;
     return [
-      if (desktop) SettingsGroupHeader(tr('云同步'), first: true),
-      WebDavCard(store: store),
-      if (desktop) SettingsGroupHeader(tr('本地备份')),
+      if (desktop) SettingsGroupHeader(tr('本地备份'), first: true),
       _BackupCard(store: store),
       if (desktop) SettingsGroupHeader(tr('缓存与数据')),
       DataCard(store: store),
@@ -1101,7 +1093,7 @@ class SettingsSection extends StatelessWidget {
         children: [
           SettingsTile(
             title: appName,
-            value: version.isEmpty ? tr('版本未知') : tr('版本 {0}', [version]),
+            subtitle: version.isEmpty ? tr('版本未知') : tr('版本 {0}', [version]),
           ),
           const _UpdateCheckTile(),
           SwitchTile(
@@ -1109,16 +1101,6 @@ class SettingsSection extends StatelessWidget {
             value: store.checkUpdates,
             onChanged: (value) =>
                 saveSetting(context, () => store.setCheckUpdates(value)),
-          ),
-        ],
-      ),
-      if (desktop) SettingsGroupHeader(tr('调试')),
-      SettingsCard(
-        children: [
-          SettingsTile(
-            title: tr('播放调试日记'),
-            subtitle: tr('查看并复制运行与播放日志'),
-            onTap: () => open(tr('播放调试日记'), (_) => const DiaryView()),
           ),
         ],
       ),

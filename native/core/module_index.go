@@ -21,31 +21,13 @@ const (
 )
 
 var (
-	moduleIndexAddresses = []string{
-		// 本仓库镜像（由 .github/workflows/sync-upstream.yml 定时从上游同步）
-		"https://raw.githubusercontent.com/1368129224/WinterPlayer/main/vendor/modules/index.json",
-		"https://cdn.jsdelivr.net/gh/1368129224/WinterPlayer@main/vendor/modules/index.json",
-		"https://fastly.jsdelivr.net/gh/1368129224/WinterPlayer@main/vendor/modules/index.json",
-		"https://testingcf.jsdelivr.net/gh/1368129224/WinterPlayer@main/vendor/modules/index.json",
-		"https://gh-proxy.org/https://raw.githubusercontent.com/1368129224/WinterPlayer/main/vendor/modules/index.json",
-		// 本仓库不可用时退回上游索引
-		"https://raw.githubusercontent.com/guoapp-modules/index/main/index.json",
-		"https://cdn.jsdelivr.net/gh/guoapp-modules/index@main/index.json",
-		"https://gh-proxy.com/https://raw.githubusercontent.com/guoapp-modules/index/main/index.json",
-	}
-	moduleFileAddresses = []string{
-		"https://raw.githubusercontent.com/%s/%s/%s",
-		"https://cdn.jsdelivr.net/gh/%s@%s/%s",
-		"https://fastly.jsdelivr.net/gh/%s@%s/%s",
-		"https://testingcf.jsdelivr.net/gh/%s@%s/%s",
-		"https://gh-proxy.org/https://raw.githubusercontent.com/%s/%s/%s",
-		"https://gh-proxy.com/https://raw.githubusercontent.com/%s/%s/%s",
-		"https://edgeone.gh-proxy.org/https://raw.githubusercontent.com/%s/%s/%s",
-		"https://ghfast.top/https://raw.githubusercontent.com/%s/%s/%s",
-	}
-	moduleIndexRepo = regexp.MustCompile(`^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$`)
-	moduleIndexTag  = regexp.MustCompile(`^v\d+\.\d+\.\d+$`)
-	moduleIndexHash = regexp.MustCompile(`^[0-9a-f]{64}$`)
+	// 在线模块仓库地址已清空：本仓库不再从任何在线索引安装站源模块。
+	// 内置模块仍通过 native/core/bundled（go:embed）提供。
+	moduleIndexAddresses = []string{}
+	moduleFileAddresses  = []string{}
+	moduleIndexRepo      = regexp.MustCompile(`^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$`)
+	moduleIndexTag       = regexp.MustCompile(`^v\d+\.\d+\.\d+$`)
+	moduleIndexHash      = regexp.MustCompile(`^[0-9a-f]{64}$`)
 )
 
 type moduleIndexEntry struct {
