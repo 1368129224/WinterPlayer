@@ -58,7 +58,7 @@ python scripts/extract_bundled_module.py --apk app.apk --module hongguo --out ve
 
 `scripts/build_android.py` 依次执行：`build_native.py`（Go → `android/app/src/main/jniLibs/<abi>/libduanju_core.so`）→ `flutter build apk --release --split-per-abi` → `package_release.py`（校验 APK 内原生库齐全后复制到 `dist/android/`）。
 
-`scripts/generate_brand_assets.py` 从 `scripts/brand_icon.svg` 生成安卓图标与电视横幅（需要 Pillow、resvg-py）。
+`scripts/generate_brand_assets.py` 从 `scripts/brand_icon.svg` 生成安卓图标（各密度 `ic_launcher` / `ic_launcher_foreground` / `ic_launcher_monochrome`）与电视横幅，需要 `pip install pillow resvg-py`；脚本里的 `background()` 负责深蓝渐变底色，`brand_icon.svg` 只画白色前景（雪花 + 播放键），monochrome 版本依赖脚本替换 ` filter="url(#shadow)"`，改 SVG 时保留这个属性写法。
 
 ## 4. 构建期配置
 
