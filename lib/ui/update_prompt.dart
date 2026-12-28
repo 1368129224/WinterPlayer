@@ -11,12 +11,11 @@ import 'modules/module_update_prompt.dart';
 import 'widgets/focus_ring.dart';
 
 var _backgroundStarted = false;
-var _checked = false;
 const _manualCooldown = Duration(seconds: 30);
 DateTime? _lastManualCheck;
 AppUpdate? _lastManualUpdate;
 
-enum _UpdateChoice { mute, skip, dismiss, download, mirrorDownload }
+enum _UpdateChoice { skip, dismiss, download, mirrorDownload }
 
 void startBackgroundStartupTasks(BuildContext context, LocalStore store) {
   final repository = AppScope.of(context).repository;
@@ -31,43 +30,8 @@ Future<void> runStartupChecks(
   bool checkModules = true,
 }) async {
   startBackgroundStartupTasks(context, store);
-  await _checkAppUpdateAtStartup(context, store);
   if (checkModules && context.mounted) {
     await checkModuleUpdatesAtStartup(context, store);
-  }
-}
-
-Future<void> _checkAppUpdateAtStartup(
-  BuildContext context,
-  LocalStore store,
-) async {
-  if (_checked) return;
-  _checked = true;
-  final repository = AppScope.of(context).repository;
-  final String current;
-  final AppUpdate update;
-  try {
-    current = await currentAppVersion();
-    if (!store.checkUpdates) return;
-    final latest = await repository.checkUpdate(current);
-    if (latest == null) return;
-    update = latest;
-  } catch (_) {
-    return;
-  }
-  if (update.version == store.ignoredUpdate || !context.mounted) return;
-  final choice = await _askUpdate(context, current, update, manual: false);
-  switch (choice) {
-    case _UpdateChoice.mute:
-      await store.setCheckUpdates(false);
-    case _UpdateChoice.skip:
-      await store.setIgnoredUpdate(update.version);
-    case _UpdateChoice.download:
-      if (context.mounted) await _openRelease(context, update.url);
-    case _UpdateChoice.mirrorDownload:
-      if (context.mounted) await _openMirrorDownload(context, update);
-    case _UpdateChoice.dismiss || null:
-      return;
   }
 }
 
@@ -127,11 +91,10 @@ Future<_UpdateChoice?> _askUpdate(
       content: Text(
         manual
             ? tr('当前版本 {0}。', [current])
-            : tr('当前版本 {0}。选「不再提醒」后可在设置 › 关于中重新打开检查更新。', [current]),
+            : tr('当前版本 {0}。选「忽略此版本」后不再提示该版本。', [current]),
       ),
       actions: [
         for (final (choice, label) in [
-          if (!manual) (_UpdateChoice.mute, tr('不再提醒')),
           if (!manual) (_UpdateChoice.skip, tr('忽略此版本')),
           (_UpdateChoice.dismiss, tr('忽略')),
           if (hasDirect) (_UpdateChoice.download, tr('GitHub 发布页')),
@@ -189,4 +152,118 @@ Future<void> _openRelease(BuildContext context, String url) async {
       context,
     ).showSnackBar(SnackBar(content: Text(tr('无法打开浏览器，链接已复制'))));
   }
+}
+
+/// 启动门禁：必须连上更新服务器才能继续使用，连不上只给退出（和重试）。
+class UpdateGate extends StatefulWidget {
+  const UpdateGate({super.key, required this.store, required this.child});
+
+  final LocalStore store;
+  final Widget child;
+
+  @override
+  State<UpdateGate> createState() => _UpdateGateState();
+}
+
+class _UpdateGateState extends State<UpdateGate> {
+  var _started = false;
+  var _checking = true;
+  var _failed = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    _check();
+  }
+
+  Future<void> _check() async {
+    setState(() {
+      _checking = true;
+      _failed = false;
+    });
+    final scope = AppScope.of(context);
+    final repository = scope.repository;
+    final current = scope.version;
+    final AppUpdate? update;
+    try {
+      update = await repository.checkUpdate(current);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _checking = false;
+        _failed = true;
+      });
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _checking = false);
+    if (update == null || update.version == widget.store.ignoredUpdate) return;
+    final choice = await _askUpdate(context, current, update, manual: false);
+    if (!mounted) return;
+    switch (choice) {
+      case _UpdateChoice.skip:
+        await widget.store.setIgnoredUpdate(update.version);
+      case _UpdateChoice.download:
+        await _openRelease(context, update.url);
+      case _UpdateChoice.mirrorDownload:
+        await _openMirrorDownload(context, update);
+      case _UpdateChoice.dismiss || null:
+        return;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_checking) {
+      return Scaffold(
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 20,
+            children: [
+              const CircularProgressIndicator(),
+              Text(
+                tr('正在检查更新'),
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    if (_failed) {
+      return Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(32),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 20,
+                children: [
+                  Icon(
+                    Icons.cloud_off_rounded,
+                    size: 56,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                  Text(
+                    tr('无法连接更新服务器'),
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  FilledButton(onPressed: _exit, child: Text(tr('退出'))),
+                  TextButton(onPressed: _check, child: Text(tr('重试'))),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    return widget.child;
+  }
+
+  void _exit() => SystemNavigator.pop();
 }

@@ -11,8 +11,11 @@ class FrostedPageHeader extends StatefulWidget {
     required this.child,
     this.topInset = 0,
     this.opacity = headerDefaultOpacity,
-    this.feather = 22.0,
+    this.feather = defaultFeather,
   });
+
+  /// 背景向下羽化延伸的高度，滚动内容要避开这段距离。
+  static const defaultFeather = 22.0;
 
   final Widget child;
   final double topInset;

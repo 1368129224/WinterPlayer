@@ -485,7 +485,8 @@ class _FollowPageState extends State<FollowPage> {
     final Widget body;
     if (frosted) {
       final topInset = MediaQuery.paddingOf(context).top;
-      final headerExtent = topInset + PageHeader.phoneHeight;
+      final headerExtent =
+          topInset + PageHeader.phoneHeight + FrostedPageHeader.defaultFeather;
       body = SafeArea(
         top: false,
         bottom: false,

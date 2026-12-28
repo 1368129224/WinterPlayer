@@ -402,7 +402,8 @@ class _HistoryPageState extends State<HistoryPage> {
     if (frosted) {
       final topInset = MediaQuery.paddingOf(context).top;
       final headerHeight = root ? PageHeader.phoneHeight : kToolbarHeight;
-      final headerExtent = topInset + headerHeight;
+      final headerExtent =
+          topInset + headerHeight + FrostedPageHeader.defaultFeather;
       final headerChild = root
           ? titleHeader!
           : SizedBox(

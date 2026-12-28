@@ -1096,12 +1096,6 @@ class SettingsSection extends StatelessWidget {
             subtitle: version.isEmpty ? tr('版本未知') : tr('版本 {0}', [version]),
           ),
           const _UpdateCheckTile(),
-          SwitchTile(
-            title: tr('启动时检查更新'),
-            value: store.checkUpdates,
-            onChanged: (value) =>
-                saveSetting(context, () => store.setCheckUpdates(value)),
-          ),
         ],
       ),
       if (desktop && visibleLinks.isNotEmpty) SettingsGroupHeader(tr('相关链接')),

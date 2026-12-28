@@ -939,7 +939,7 @@ class _DesktopSettingsDialogState extends State<_DesktopSettingsDialog> {
     (
       group: SettingsGroup.about,
       title: tr('检查更新'),
-      keywords: tr('版本 启动时检查更新 关于'),
+      keywords: tr('版本 检查更新 关于'),
     ),
     (
       group: SettingsGroup.about,

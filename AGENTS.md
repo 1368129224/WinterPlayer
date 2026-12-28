@@ -23,6 +23,8 @@ UI 用 Flutter，站源解析、播放、下载、缓存等核心逻辑在 `nati
 - 外观默认值：`themeMode` 默认 `dark`，`pureBlack` 默认 `true`。
 - 模块：`native/core/module_index.go` 的 `moduleIndexAddresses` / `moduleFileAddresses` 均为空（不访问任何在线模块仓库），内置模块仍走 `vendor/` → `native/core/bundled`；「我的」页不显示模块入口（`mine_page.dart` 已移除两处）。
 - 主界面不显示「切换站源」按钮：`lib/ui/widgets/source_bar.dart` 不再渲染 switcher（`onSwitchSource` 参数保留但未使用）。
+- 启动强制检查更新：`UpdateGate`（`lib/ui/update_prompt.dart`，挂在 `app.dart` 的 `home` 最外层）先请求更新服务器，失败就停在「无法连接更新服务器」页（只有退出/重试），连上才进条款页或主界面。设置里已删掉「启动时检查更新」开关（`store.checkUpdates` 字段仅为备份兼容保留），`_checkAppUpdateAtStartup` 已移除；更新弹窗也不再提供「不再提醒」，只保留「忽略此版本」。
+- 追剧/历史页毛玻璃标题栏：`headerExtent` 要额外加上 `FrostedPageHeader.defaultFeather`（22），否则搜索框顶部会被标题栏背景盖住。
 
 ## 2. 目录地图
 
@@ -35,6 +37,7 @@ UI 用 Flutter，站源解析、播放、下载、缓存等核心逻辑在 `nati
 | `native/core/bundled/` | 构建期由 `BUNDLED_MODULES` 复制进来的内置模块，**不入库**（只有 `.gitkeep`），Go 用 `//go:embed all:bundled` 打进 `.so` |
 | `vendor/hongguo/` | 从上游 APK 提取的内置站源模块（`manifest.json` + `main.js`），由 `sync-upstream.yml` 定时更新，**入库**，构建时作为 `BUNDLED_MODULES` |
 | `vendor/modules/index.json` | 上游模块索引的同步副本，客户端 `module_index.go` 优先读本仓库镜像（失败退回上游地址） |
+| `update-server/` | 自建检查更新服务（`server.py`，Python 标准库，无依赖）：`GET /v1/latest` 返回最新版本 JSON，`/dl/<file>` 直接发 `apks/` 下的 APK |
 | `android/` | 安卓工程；`app/src/main/kotlin/com/guoapp/` 是播放器/媒体控制/输入桥等 Kotlin 代码（包名路径与 `namespace` 保持原样，`applicationId` 与它无关） |
 | `scripts/` | 构建与打包脚本（见下），含 `extract_bundled_module.py`（从上游 APK 提取内置模块） |
 | `benchmark/` | 播放性能基准工具（含 adb/NDK 辅助脚本），不参与发布 |
@@ -130,7 +133,7 @@ python scripts/extract_bundled_module.py --apk app.apk --module hongguo --out ve
 | 模块商店请求头 | `native/core/module_cloud_update.go` 的 `managedModuleClient`（当前 `winterplayer`，服务端需与之对应） |
 | 包名 | CI 变量 `PACKAGE_NAME`（或本地环境变量），默认值在 `scripts/app_build.py` 与 `build.gradle.kts`（当前 `com.winterplayer.app`） |
 | 版本号 | `pubspec.yaml` 的 `version` |
-| 检查更新地址/协议 | 变量 `UPDATE_SERVER_URL`；客户端实现在 `native/core/app_update.go`（`checkUpdate` / `fetchLatest` / `resolveUpdateDownload`），协议见上文「检查更新协议」 |
+| 检查更新地址/协议 | 变量 `UPDATE_SERVER_URL`（**必须配置**，否则启动会被 `UpdateGate` 拦住）；客户端在 `native/core/app_update.go`，自建服务端见 `update-server/server.py`，协议见上文「检查更新协议」 |
 | 同步上游站源模块 | `.github/workflows/sync-upstream.yml` + `scripts/extract_bundled_module.py`；提取结果在 `vendor/hongguo/` |
 | 模块索引地址 | `native/core/module_index.go` 的 `moduleIndexAddresses`（前 5 条指本仓库 `vendor/modules/index.json` 镜像，后 3 条是上游兜底；列表长度必须与 `moduleFileAddresses` 相等，有测试断言） |
 | 新增/调整 UI 文案 | 调用处 + `lib/app_language_en.dart` |

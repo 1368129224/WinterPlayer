@@ -24,6 +24,7 @@ import 'terms_page.dart';
 import 'theme/app_theme.dart';
 import 'theme/motion.dart';
 import 'theme/system_color.dart';
+import 'update_prompt.dart';
 import 'users/unlock_page.dart';
 import 'widgets/focus_ring.dart';
 import 'widgets/frame_refresh.dart';
@@ -524,11 +525,16 @@ class _DuanjuAppState extends State<DuanjuApp> with WidgetsBindingObserver {
           error: widget.bootstrapError,
           onRetry: widget.onRetry,
         ),
-        LocalStore(acceptedTerms: < termsVersion) => TermsPage(store: store),
-        LocalStore(locked: true) => UnlockPage(store: store),
-        _ => DeviceRegistrationGate(
+        LocalStore() => UpdateGate(
           store: store,
-          child: AppShell(key: _shellKey(store.profileEpoch), store: store),
+          child: switch (store) {
+            LocalStore(acceptedTerms: < termsVersion) => TermsPage(store: store),
+            LocalStore(locked: true) => UnlockPage(store: store),
+            _ => DeviceRegistrationGate(
+              store: store,
+              child: AppShell(key: _shellKey(store.profileEpoch), store: store),
+            ),
+          },
         ),
       },
     );
