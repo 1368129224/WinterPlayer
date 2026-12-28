@@ -122,7 +122,7 @@ python scripts/extract_bundled_module.py --apk app.apk --module hongguo --out ve
 - **Go**：`native/core` 新增 action 时，要在 `app_runtime.go` 的 `nativeDispatch` 里加 case，在 `lib/core_bridge.dart` 的抽象类与实现里各加一个方法，并在 `native_messages_en.dart` 补错误映射。返回结构用 `map[string]any`/结构体，错误用中文 `errors.New`/`fmt.Errorf`（Dart 侧再翻译）。
 - **本地数据**：`local_store.dart` 负责用户配置与备份；`_backupFlagDefaults` / `_movedFlags` 决定哪些键进备份，新增设置项要一并登记。
 - **敏感行为**：无痕模式（incognito）下不要写缓存、不要发目录请求；核心侧已有 `engine.downloader.isIncognito(source)` 之类的判断，新功能沿用。
-- **测试**：`test/flutter_test_config.dart` 会调用 `installSourceFixture()` 提供离线站源 fixture；测试不应访问真实网络（用 `DISABLE_REMOTE_IMAGES=true`）。改动 Go 里的构建标识（`nativeAppBuildSlug`）或包名常量后，记得同步 `native/core/app_update_test.go` 等测试里的期望值。
+- **测试**：`test/flutter_test_config.dart` 会调用 `installSourceFixture()` 提供离线站源 fixture，并用 `PackageInfo.setMockInitialValues` 固定当前版本号（`UpdateGate` 启动门禁要读它，否则会卡在检查更新页）；测试不应访问真实网络（用 `DISABLE_REMOTE_IMAGES=true`）。改动 Go 里的构建标识（`nativeAppBuildSlug`）或包名常量后，记得同步 `native/core/app_update_test.go` 等测试里的期望值。
 
 ## 6. 常见改动位置
 

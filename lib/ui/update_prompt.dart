@@ -185,7 +185,12 @@ class _UpdateGateState extends State<UpdateGate> {
     });
     final scope = AppScope.of(context);
     final repository = scope.repository;
-    final current = scope.version;
+    String current;
+    try {
+      current = await currentAppVersion();
+    } catch (_) {
+      current = scope.version;
+    }
     final AppUpdate? update;
     try {
       update = await repository.checkUpdate(current);
