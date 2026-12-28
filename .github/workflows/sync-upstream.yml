@@ -1,0 +1,70 @@
+name: Sync upstream module
+
+# 定时把上游发布的站源模块和模块索引同步到本仓库 vendor/ 目录，
+# 构建 workflow 直接用 vendor/hongguo 作为内置模块，不再需要上游私有仓库权限。
+on:
+  schedule:
+    - cron: '0 18 * * *'
+  workflow_dispatch:
+    inputs:
+      module_id:
+        description: '要同步的内置模块 id'
+        default: 'hongguo'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: true
+
+env:
+  UPSTREAM_REPO: Xanerix/guoapp
+  MODULE_ID: ${{ inputs.module_id || 'hongguo' }}
+  MODULE_INDEX_URL: https://raw.githubusercontent.com/guoapp-modules/index/main/index.json
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: 下载上游最新 APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=$(gh release view --repo "$UPSTREAM_REPO" --json tagName --jq .tagName)
+          echo "上游版本：$tag"
+          mkdir -p build/upstream
+          gh release download "$tag" --repo "$UPSTREAM_REPO" \
+            --pattern "*-arm64-v8a.apk" --dir build/upstream --clobber
+          ls -la build/upstream
+      - name: 提取内置模块
+        run: |
+          set -euo pipefail
+          python3 scripts/extract_bundled_module.py \
+            --apk build/upstream/*-arm64-v8a.apk \
+            --module "$MODULE_ID" \
+            --out "vendor/$MODULE_ID"
+          node --check "vendor/$MODULE_ID/main.js"
+      - name: 同步模块索引
+        run: |
+          set -euo pipefail
+          mkdir -p vendor/modules
+          curl -fsSL "$MODULE_INDEX_URL" -o vendor/modules/index.json
+          python3 -c "import json;d=json.load(open('vendor/modules/index.json'));print('模块索引', len(d['modules']), '个模块')"
+      - name: 提交变更
+        run: |
+          set -euo pipefail
+          rm -rf build/upstream
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add vendor
+          if git diff --cached --quiet; then
+            echo "上游无变化。"
+            exit 0
+          fi
+          version=$(python3 -c "import json;print(json.load(open('vendor/$MODULE_ID/manifest.json')).get('version',''))")
+          git commit -m "chore: 同步上游站源模块 $MODULE_ID $version"
+          git push

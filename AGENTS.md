@@ -1,0 +1,128 @@
+# AGENTS.md
+
+本文件面向在本仓库工作的 AI Agent 与协作者。修改前先读完本文件；与代码冲突时以实际代码为准，并顺手更新本文件。
+
+## 1. 仓库定位
+
+Flutter 安卓影视/短剧应用（Dart 包名 `duanju_app`，构建标识 `winterplayer`，显示名「WinterPlayer」）。
+UI 用 Flutter，站源解析、播放、下载、缓存等核心逻辑在 `native/` 的 Go 代码里，通过 `c-shared` + FFI 暴露给 Dart。
+仓库是上游 `Xanerix/guoapp` 的安卓-only 分叉：已移除其他平台分发、遥测与文档，站源模块与模块索引由 GitHub Actions 定时从上游同步到 `vendor/`。
+
+### 硬性约束（不要违反）
+
+1. **只做安卓**。仓库只有 `android/` 平台目录与安卓 CI；不要新增 `ios/`、`macos/`、`windows/`、`linux/` 目录或对应构建脚本/工作流。`lib/` 中仍残留部分桌面/iOS 相关 Dart 代码（`window_manager`、`desktop_player_bindings.dart`、`ios_mpv_queue_player.dart` 等），保持原样即可，不要据此恢复平台目录。
+2. **没有任何遥测**。不得加入使用统计、埋点、崩溃上报、设备指纹上报之类代码。当前唯一的联网「自家」请求是检查更新（`GET /v1/latest`，只读、不带设备信息）与模块商店（`/v1/modules/...`、`vendor/modules/index.json`）。`install-id` 只作为站源游客账号的设备号，不是遥测。
+3. **不新增文档文件**。本仓库不保留 `README.md`、`CHANGELOG.md`、`DEVELOPMENT.md` 等说明文档，发布流程也不读取 `CHANGELOG.md`。唯一保留的文本是 `LICENSE` 与本文件。
+4. 不要为了让某处通过而绕过签名校验、关闭 `--fatal-infos` 之外的检查，或把测试改成永远通过。
+
+## 2. 目录地图
+
+| 路径 | 作用 |
+| --- | --- |
+| `lib/` | Dart 层：`main.dart` 入口、`core_bridge.dart`（FFI 请求封装）、`local_store.dart`（本地存储/备份）、`ui/`（各页面与组件）、`app_language*.dart` 与 `native_messages*.dart`（中英文案） |
+| `native/core/` | Go 核心：`app_runtime.go` 是 action 分发总入口，其余按功能分文件（目录/详情/播放/下载/缓存/更新/模块等），`*_test.go` 为对应测试 |
+| `native/bridge/` | `c-shared` 出口，导出 `DuanjuRequest` / `DuanjuFree` |
+| `native/cmd/moduletool/` | 站源模块打包工具 |
+| `native/core/bundled/` | 构建期由 `BUNDLED_MODULES` 复制进来的内置模块，**不入库**（只有 `.gitkeep`），Go 用 `//go:embed all:bundled` 打进 `.so` |
+| `vendor/hongguo/` | 从上游 APK 提取的内置站源模块（`manifest.json` + `main.js`），由 `sync-upstream.yml` 定时更新，**入库**，构建时作为 `BUNDLED_MODULES` |
+| `vendor/modules/index.json` | 上游模块索引的同步副本，客户端 `module_index.go` 优先读本仓库镜像（失败退回上游地址） |
+| `android/` | 安卓工程；`app/src/main/kotlin/com/guoapp/` 是播放器/媒体控制/输入桥等 Kotlin 代码（包名路径与 `namespace` 保持原样，`applicationId` 与它无关） |
+| `scripts/` | 构建与打包脚本（见下），含 `extract_bundled_module.py`（从上游 APK 提取内置模块） |
+| `benchmark/` | 播放性能基准工具（含 adb/NDK 辅助脚本），不参与发布 |
+| `test/` | Flutter 测试；`test/support/` 提供站源 fixture |
+
+## 3. 构建与测试
+
+工具链版本以 CI 为准：Flutter 3.50.4（Dart 3.14.4，`pubspec.lock` 由该版本生成，CI 用 `flutter pub get --enforce-lockfile` 校验，改依赖后要同步提交 lock）、Go 版本见 `native/go.mod`（1.26.10）、Java 17、Android compileSdk 36 / minSdk 24、NDK 28.2.13676358、Python 3.12。
+
+```bash
+# 依赖
+flutter pub get
+
+# 原生核心 + APK（需要 ANDROID_HOME，NDK 默认 $ANDROID_HOME/ndk/28.2.13676358 或 ANDROID_NDK_HOME）
+BUNDLED_MODULES=vendor/hongguo python scripts/build_android.py                 # 全部 ABI
+BUNDLED_MODULES=vendor/hongguo python scripts/build_android.py --abi arm64-v8a # 单个 ABI
+# 产物：dist/android/winterplayer-<version>-<abi>.apk
+
+# 只构建 Go 核心
+python scripts/build_native.py --platform android
+
+# 测试
+flutter test --dart-define=DISABLE_REMOTE_IMAGES=true   # 禁网测试（DISABLE_REMOTE_IMAGES 关掉远程封面）
+flutter test --dart-define=ONLY_HONGGUO=true            # 测试只启用内置站源（关掉其它站源 fixture）
+go test ./...                                            # 在 native/ 下
+
+# 从上游 APK 提取内置模块（sync-upstream.yml 的本地等价操作）
+python scripts/extract_bundled_module.py --apk app.apk --module hongguo --out vendor/hongguo
+```
+
+`scripts/build_android.py` 依次执行：`build_native.py`（Go → `android/app/src/main/jniLibs/<abi>/libduanju_core.so`）→ `flutter build apk --release --split-per-abi` → `package_release.py`（校验 APK 内原生库齐全后复制到 `dist/android/`）。
+
+`scripts/generate_brand_assets.py` 从 `scripts/brand_icon.svg` 生成安卓图标与电视横幅（需要 Pillow、resvg-py）。
+
+## 4. 构建期配置
+
+全部通过环境变量注入，未设置即为空（功能自动关闭），不要写死到源码里。
+
+| 变量 | 作用 |
+| --- | --- |
+| `PACKAGE_NAME` | `applicationId`，默认 `com.winterplayer.app`（`namespace` 固定 `com.guoapp`，与它无关）；改包名只需设 CI 变量 |
+| `PACKAGE_VERSION_SUFFIX` | 追加到版本号后的后缀（pre-release 用） |
+| `BUILD_CHANNEL` | 显示在版本号后的渠道文案（`--dart-define`） |
+| `UPDATE_SERVER_URL` | 逗号分隔的更新服务地址，注入 Go 的 `nativeUpdateServer`；为空时检查更新直接跳过 |
+| `PROJECT_URL` | 可选。填了则要求更新服务器返回的 `url` 属于 `{PROJECT_URL}/releases/`，并自动拼 GitHub Release 下载链接 + 镜像加速；留空则直接使用更新服务器返回的 `url` / `downloadUrl`（自建服务器模式），同时也用于设置页 GitHub 链接（`--dart-define`） |
+| `MODULE_UPDATE_URL` / `MODULE_UPDATE_PUBLIC_KEY` | 云更新模块商店地址与 ed25519 验签公钥（可选，本仓库默认不启用） |
+| `TELEGRAM_GROUP_URL` / `TELEGRAM_CHANNEL_URL` | 设置页「相关链接」（`--dart-define`） |
+| `BUNDLED_MODULES` | 逗号分隔的内置站源模块目录，默认 `vendor/hongguo`（目录内需有 `manifest.json` 与 `main.js`） |
+
+### 检查更新协议（`native/core/app_update.go`）
+
+客户端 `GET {UPDATE_SERVER_URL}/v1/latest`，期望 200 + JSON：
+
+```json
+{"version":"2.0.8+120","url":"https://example.com/releases/tag/app-v2.0.8-120","downloadUrl":"https://example.com/winterplayer-2.0.8+120-arm64-v8a.apk"}
+```
+
+- `version` 必须是 `X.Y.Z+N` 形式，且大于当前版本才会提示更新。
+- `downloadUrl` 可省略；`url` 和 `downloadUrl` 至少要有一个。
+- 配了 `PROJECT_URL` 时走 GitHub Releases 校验 + 镜像加速（`url` 必须属于本项目）；没配 `PROJECT_URL` 时直接使用服务器给的地址。
+
+### CI 工作流
+
+`build.yml`（手动触发，`release_type` 选 `release` / `pre-release`）
+
+- 版本号取自 `pubspec.yaml` 的 `version: X.Y.Z+N`；正式版 tag 为 `app-vX.Y.Z-N`（重复 tag 会失败，需先提升版本号）；pre-release 复用固定 tag `app-pre-release`，后缀 `-pre.YYYYMMDD.<sha7>`。
+- 签名已配置：secrets `SIGNING_KEYSTORE_BASE64` / `SIGNING_KEYSTORE_PASSWORD` / `SIGNING_KEY_ALIAS` / `SIGNING_KEY_PASSWORD`，变量 `SIGNING_CERT_SHA256`；构建后校验 v1/v2/v3 签名与证书指纹。未配置时退回 debug 签名并在发布说明标注。
+- 内置模块直接取仓库里的 `vendor/hongguo`，不再需要上游私有仓库权限。
+- 仓库变量：`UPDATE_SERVER_URL`、`PROJECT_URL`、`MODULE_UPDATE_URL`、`MODULE_UPDATE_PUBLIC_KEY`、`PACKAGE_NAME`、`TELEGRAM_GROUP_URL`、`TELEGRAM_CHANNEL_URL`、`SIGNING_CERT_SHA256`、`TELEGRAM_CHAT_ID`。
+- `checks` job 的 format / analyze / test / vet 均为 `continue-on-error`，只展示不阻塞出包。
+
+`sync-upstream.yml`（每天 18:00 UTC + 手动触发）
+
+- 下载上游 `Xanerix/guoapp` 最新 release 的 `*-arm64-v8a.apk`，用 `scripts/extract_bundled_module.py` 从 `libduanju_core.so` 里提取内嵌的明文模块到 `vendor/<module_id>/`（默认 `hongguo`），并校验 `node --check`。
+- 同步 `https://raw.githubusercontent.com/guoapp-modules/index/main/index.json` 到 `vendor/modules/index.json`。
+- 有变化时以 `github-actions[bot]` 提交并推送（`chore: 同步上游站源模块 ...`）；无变化则不动。
+- 上游内置模块仓库（`guoapp-modules/hongguo`）是私有的，只能从发布产物提取；上游改了嵌入方式导致提取失败时该工作流会失败，需要更新 `extract_bundled_module.py`。
+
+## 5. 代码约定
+
+- **Dart**：`flutter_lints`；改完跑 `dart format lib test`。UI 文案一律中文原文 + 英文映射：中文写在调用处（`tr('中文')`），英文加到 `lib/app_language_en.dart`；Go 返回的错误文案在 `lib/native_messages_en.dart` 里映射（含正则形式），新增错误消息要同步补映射。`app_build.dart` 的 `appName`/`appSlug` 是应用名与产物 slug 的唯一来源。
+- **Go**：`native/core` 新增 action 时，要在 `app_runtime.go` 的 `nativeDispatch` 里加 case，在 `lib/core_bridge.dart` 的抽象类与实现里各加一个方法，并在 `native_messages_en.dart` 补错误映射。返回结构用 `map[string]any`/结构体，错误用中文 `errors.New`/`fmt.Errorf`（Dart 侧再翻译）。
+- **本地数据**：`local_store.dart` 负责用户配置与备份；`_backupFlagDefaults` / `_movedFlags` 决定哪些键进备份，新增设置项要一并登记。
+- **敏感行为**：无痕模式（incognito）下不要写缓存、不要发目录请求；核心侧已有 `engine.downloader.isIncognito(source)` 之类的判断，新功能沿用。
+- **测试**：`test/flutter_test_config.dart` 会调用 `installSourceFixture()` 提供离线站源 fixture；测试不应访问真实网络（用 `DISABLE_REMOTE_IMAGES=true`）。改动 Go 里的构建标识（`nativeAppBuildSlug`）或包名常量后，记得同步 `native/core/app_update_test.go` 等测试里的期望值。
+
+## 6. 常见改动位置
+
+| 想改什么 | 改哪里 |
+| --- | --- |
+| 应用显示名 | `lib/app_build.dart`（`appName`，当前 `WinterPlayer`）、`lib/app_language_en.dart`（英文映射）、`android/app/build.gradle.kts`（`appLabel`）、`scripts/app_build.py`（`display_name`）、`.github/workflows/build.yml` 的 Release 标题 |
+| 产物 slug / APK 文件名 | `scripts/app_build.py` 的 `slug`、`lib/app_build.dart` 的 `appSlug`、`native/core/app_update.go` 的 `nativeAppBuildSlug`（当前都是 `winterplayer`，改要三处一致并同步测试） |
+| 模块商店请求头 | `native/core/module_cloud_update.go` 的 `managedModuleClient`（当前 `winterplayer`，服务端需与之对应） |
+| 包名 | CI 变量 `PACKAGE_NAME`（或本地环境变量），默认值在 `scripts/app_build.py` 与 `build.gradle.kts`（当前 `com.winterplayer.app`） |
+| 版本号 | `pubspec.yaml` 的 `version` |
+| 检查更新地址/协议 | 变量 `UPDATE_SERVER_URL`；客户端实现在 `native/core/app_update.go`（`checkUpdate` / `fetchLatest` / `resolveUpdateDownload`），协议见上文「检查更新协议」 |
+| 同步上游站源模块 | `.github/workflows/sync-upstream.yml` + `scripts/extract_bundled_module.py`；提取结果在 `vendor/hongguo/` |
+| 模块索引地址 | `native/core/module_index.go` 的 `moduleIndexAddresses`（前 5 条指本仓库 `vendor/modules/index.json` 镜像，后 3 条是上游兜底；列表长度必须与 `moduleFileAddresses` 相等，有测试断言） |
+| 新增/调整 UI 文案 | 调用处 + `lib/app_language_en.dart` |
+| 站源适配 | `native/core/` 内对应 provider 文件，以及站源模块（内置模块来自 `vendor/<id>/`，其他模块通过模块商店提供） |
