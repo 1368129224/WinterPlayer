@@ -13,6 +13,26 @@ class AppUpdate {
   final String downloadUrl;
 }
 
+class AppAnnouncement {
+  const AppAnnouncement({
+    required this.id,
+    required this.title,
+    required this.content,
+    this.linkUrl = '',
+    this.linkLabel = '',
+    this.showOnce = true,
+    this.blocking = false,
+  });
+
+  final String id;
+  final String title;
+  final String content;
+  final String linkUrl;
+  final String linkLabel;
+  final bool showOnce;
+  final bool blocking;
+}
+
 int baseBuildNumber(String buildNumber) =>
     (int.tryParse(buildNumber) ?? 0) % 1000;
 

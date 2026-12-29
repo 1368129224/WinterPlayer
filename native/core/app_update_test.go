@@ -252,3 +252,44 @@ func TestReportTelemetryPostsPayloadWithInstallID(t *testing.T) {
 		t.Fatalf("expected valid 32-hex installId, got %q", installID)
 	}
 }
+
+func TestFetchAnnouncementActiveInactiveAndNotFound(t *testing.T) {
+	originalServer := nativeUpdateServer
+	t.Cleanup(func() { nativeUpdateServer = originalServer })
+
+	status := http.StatusOK
+	body := `{"active":true,"id":"ann-1","title":"维护通知","content":"今晚维护 10 分钟","linkUrl":"https://example.test/news","linkLabel":"详情","showOnce":true,"blocking":false}`
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/announcement" {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(body))
+	}))
+	defer server.Close()
+	nativeUpdateServer = server.URL
+
+	engine := &nativeEngine{downloader: &Downloader{client: server.Client()}}
+	got, err := engine.fetchAnnouncement(context.Background())
+	if err != nil {
+		t.Fatalf("fetchAnnouncement failed: %v", err)
+	}
+	if !got.Active || got.ID != "ann-1" || got.Title != "维护通知" || got.Content != "今晚维护 10 分钟" || !got.ShowOnce || got.Blocking {
+		t.Fatalf("unexpected announcement: %+v", got)
+	}
+
+	body = `{"active":false}`
+	got, err = engine.fetchAnnouncement(context.Background())
+	if err != nil || got.Active {
+		t.Fatalf("expected inactive announcement, got %+v, err=%v", got, err)
+	}
+
+	status = http.StatusNotFound
+	body = ""
+	got, err = engine.fetchAnnouncement(context.Background())
+	if err != nil || got.Active {
+		t.Fatalf("expected 404 to degrade to empty announcement, got %+v, err=%v", got, err)
+	}
+}

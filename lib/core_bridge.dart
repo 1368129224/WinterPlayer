@@ -359,6 +359,7 @@ abstract class AppRepository {
     int quality = 0,
   }) => resolve(drama, episode, quality: quality);
   Future<AppUpdate?> checkUpdate(String version) async => null;
+  Future<AppAnnouncement?> fetchAnnouncement() async => null;
   Future<void> reportTelemetry(Map<String, Object?> payload) async {}
   Future<String> resolveUpdateDownload(String url) async => url;
   Future<bool> sourceDevices(String source, {bool register = false}) async =>
@@ -814,6 +815,24 @@ class NativeRepository extends AppRepository {
   @override
   Future<void> reportTelemetry(Map<String, Object?> payload) async {
     await _call({'action': 'reportTelemetry', 'telemetry': payload});
+  }
+
+  @override
+  Future<AppAnnouncement?> fetchAnnouncement() async {
+    final result = await _call({'action': 'fetchAnnouncement'});
+    if (result['active'] != true) return null;
+    final id = (result['id'] as String? ?? '').trim();
+    final content = (result['content'] as String? ?? '').trim();
+    if (id.isEmpty || content.isEmpty) return null;
+    return AppAnnouncement(
+      id: id,
+      title: (result['title'] as String? ?? '').trim(),
+      content: content,
+      linkUrl: (result['linkUrl'] as String? ?? '').trim(),
+      linkLabel: (result['linkLabel'] as String? ?? '').trim(),
+      showOnce: result['showOnce'] is bool ? result['showOnce'] as bool : true,
+      blocking: result['blocking'] == true,
+    );
   }
 
   @override

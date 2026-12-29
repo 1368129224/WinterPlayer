@@ -578,6 +578,8 @@ func nativeDispatch(input nativeInput) (any, error) {
 		return engine.nativeCast(ctx, input)
 	case "checkUpdate":
 		return engine.checkUpdate(ctx, input.Version)
+	case "fetchAnnouncement":
+		return engine.fetchAnnouncement(ctx)
 	case "reportTelemetry":
 		return true, engine.reportTelemetry(ctx, input.Telemetry)
 	case "resolveUpdateDownload":

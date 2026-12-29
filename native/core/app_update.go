@@ -33,6 +33,7 @@ var releaseMirrorPrefixes = []string{
 
 const releaseMirrorProbeTimeout = 6 * time.Second
 const telemetryReportTimeout = 10 * time.Second
+const announcementFetchTimeout = 8 * time.Second
 
 var nativeAppVersionPattern = regexp.MustCompile(`^\d+\.\d+\.\d+\+(\d+)$`)
 var nativeInstallIDPattern = regexp.MustCompile(`^[0-9a-f]{32}$`)
@@ -42,6 +43,17 @@ type nativeUpdate struct {
 	Version     string `json:"version,omitempty"`
 	URL         string `json:"url,omitempty"`
 	DownloadURL string `json:"downloadUrl,omitempty"`
+}
+
+type nativeAnnouncement struct {
+	Active    bool   `json:"active"`
+	ID        string `json:"id,omitempty"`
+	Title     string `json:"title,omitempty"`
+	Content   string `json:"content,omitempty"`
+	LinkURL   string `json:"linkUrl,omitempty"`
+	LinkLabel string `json:"linkLabel,omitempty"`
+	ShowOnce  bool   `json:"showOnce"`
+	Blocking  bool   `json:"blocking"`
 }
 
 func nativeUpdateServers() []string {
@@ -345,4 +357,52 @@ func (engine *nativeEngine) postTelemetry(ctx context.Context, server string, pa
 		return fmt.Errorf("遥测上报失败：HTTP %d", response.StatusCode)
 	}
 	return nil
+}
+
+func (engine *nativeEngine) fetchAnnouncement(ctx context.Context) (nativeAnnouncement, error) {
+	servers := nativeUpdateServers()
+	if len(servers) == 0 {
+		return nativeAnnouncement{}, nil
+	}
+	fetchCtx, cancel := context.WithTimeout(ctx, announcementFetchTimeout)
+	defer cancel()
+	var announcement nativeAnnouncement
+	var err error
+	for _, server := range servers {
+		if announcement, err = engine.getAnnouncement(fetchCtx, server); err == nil || fetchCtx.Err() != nil {
+			break
+		}
+	}
+	if err != nil {
+		return nativeAnnouncement{}, err
+	}
+	announcement.ID = strings.TrimSpace(announcement.ID)
+	announcement.Title = strings.TrimSpace(announcement.Title)
+	announcement.Content = strings.TrimSpace(announcement.Content)
+	announcement.LinkURL = strings.TrimSpace(announcement.LinkURL)
+	announcement.LinkLabel = strings.TrimSpace(announcement.LinkLabel)
+	if !announcement.Active || announcement.ID == "" || announcement.Content == "" {
+		return nativeAnnouncement{}, nil
+	}
+	return announcement, nil
+}
+
+func (engine *nativeEngine) getAnnouncement(ctx context.Context, server string) (nativeAnnouncement, error) {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, server+"/v1/announcement", nil)
+	if err != nil {
+		return nativeAnnouncement{}, err
+	}
+	response, err := engine.downloader.client.Do(request)
+	if err != nil {
+		return nativeAnnouncement{}, err
+	}
+	defer response.Body.Close()
+	if response.StatusCode == http.StatusNotFound || response.StatusCode == http.StatusNoContent {
+		return nativeAnnouncement{}, nil
+	}
+	if response.StatusCode != http.StatusOK {
+		return nativeAnnouncement{}, fmt.Errorf("获取公告失败：HTTP %d", response.StatusCode)
+	}
+	var announcement nativeAnnouncement
+	return announcement, json.NewDecoder(io.LimitReader(response.Body, 32*1024)).Decode(&announcement)
 }

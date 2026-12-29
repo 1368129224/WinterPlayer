@@ -494,7 +494,8 @@ const englishTexts = <String, String>{
   '内置站源': 'Bundled sources',
   '{0} 已更新至 {1}': '{0} updated to {1}',
   '{0} 更新包下载失败': 'Could not download the update for {0}',
-  '{0} 更新包校验失败，已保留原版本': 'Could not verify the update for {0}. The previous version was kept',
+  '{0} 更新包校验失败，已保留原版本':
+      'Could not verify the update for {0}. The previous version was kept',
   '{0} 模块安装失败，请查看诊断日志': 'Could not install {0}. See the diagnostic log',
   '{0} 暂无兼容的云更新版本': 'No compatible cloud update for {0}',
   '当前构建未配置站源云更新': 'Cloud updates for sources are not configured in this build',
@@ -1518,4 +1519,7 @@ const englishTexts = <String, String>{
   '备份顶栏设置无效': 'Invalid top bar settings in backup',
   '展开': 'Expand',
   '收起': 'Collapse',
+  '公告': 'Announcement',
+  '查看详情': 'View details',
+  '我知道了': 'Got it',
 };

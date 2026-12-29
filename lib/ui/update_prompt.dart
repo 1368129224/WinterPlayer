@@ -15,12 +15,16 @@ import 'widgets/focus_ring.dart';
 
 var _backgroundStarted = false;
 var _telemetryReported = false;
+var _announcementChecked = false;
 const _manualCooldown = Duration(seconds: 30);
 DateTime? _lastManualCheck;
 AppUpdate? _lastManualUpdate;
 
 @visibleForTesting
 void resetStartupTelemetryForTest() => _telemetryReported = false;
+
+@visibleForTesting
+void resetStartupAnnouncementForTest() => _announcementChecked = false;
 
 Future<void> _sendStartupTelemetry(
   AppRepository repository,
@@ -225,19 +229,22 @@ class _UpdateGateState extends State<UpdateGate> {
     if (!mounted) return;
     setState(() => _checking = false);
     unawaited(_sendStartupTelemetry(repository, current));
-    if (update == null || update.version == widget.store.ignoredUpdate) return;
-    final choice = await _askUpdate(context, current, update, manual: false);
-    if (!mounted) return;
-    switch (choice) {
-      case _UpdateChoice.skip:
-        await widget.store.setIgnoredUpdate(update.version);
-      case _UpdateChoice.download:
-        await _openRelease(context, update.url);
-      case _UpdateChoice.mirrorDownload:
-        await _openMirrorDownload(context, update);
-      case _UpdateChoice.dismiss || null:
-        return;
+    if (update != null && update.version != widget.store.ignoredUpdate) {
+      final choice = await _askUpdate(context, current, update, manual: false);
+      if (!mounted) return;
+      switch (choice) {
+        case _UpdateChoice.skip:
+          await widget.store.setIgnoredUpdate(update.version);
+        case _UpdateChoice.download:
+          await _openRelease(context, update.url);
+        case _UpdateChoice.mirrorDownload:
+          await _openMirrorDownload(context, update);
+        case _UpdateChoice.dismiss || null:
+          break;
+      }
     }
+    if (!mounted) return;
+    await _checkAndShowAnnouncement(context, repository, widget.store);
   }
 
   @override
@@ -292,4 +299,77 @@ class _UpdateGateState extends State<UpdateGate> {
   }
 
   void _exit() => SystemNavigator.pop();
+}
+
+Future<void> _checkAndShowAnnouncement(
+  BuildContext context,
+  AppRepository repository,
+  LocalStore store,
+) async {
+  if (_announcementChecked) return;
+  _announcementChecked = true;
+  final AppAnnouncement? announcement;
+  try {
+    announcement = await repository.fetchAnnouncement();
+  } catch (_) {
+    return;
+  }
+  if (announcement == null || !context.mounted) return;
+  if (!announcement.blocking &&
+      announcement.showOnce &&
+      store.dismissedAnnouncement == announcement.id) {
+    return;
+  }
+  await showAnnouncementDialog(context, announcement, store: store);
+}
+
+Future<void> showAnnouncementDialog(
+  BuildContext context,
+  AppAnnouncement announcement, {
+  LocalStore? store,
+}) async {
+  final hasLink = announcement.linkUrl.isNotEmpty;
+  final linkLabel = announcement.linkLabel.isNotEmpty
+      ? announcement.linkLabel
+      : tr('查看详情');
+  final title = announcement.title.isNotEmpty ? announcement.title : tr('公告');
+  await showDialog<void>(
+    context: context,
+    barrierDismissible: !announcement.blocking,
+    builder: (dialogContext) => PopScope(
+      canPop: !announcement.blocking,
+      child: AlertDialog(
+        title: Text(title),
+        content: SingleChildScrollView(
+          child: SelectableText(announcement.content),
+        ),
+        actions: [
+          if (hasLink)
+            FocusRing(
+              child: TextButton(
+                onPressed: () {
+                  unawaited(_openRelease(dialogContext, announcement.linkUrl));
+                  if (!announcement.blocking) {
+                    Navigator.pop(dialogContext);
+                  }
+                },
+                child: Text(linkLabel),
+              ),
+            ),
+          FocusRing(
+            child: FilledButton(
+              autofocus: true,
+              onPressed: announcement.blocking
+                  ? SystemNavigator.pop
+                  : () => Navigator.pop(dialogContext),
+              child: Text(announcement.blocking ? tr('退出') : tr('我知道了')),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+  if (!announcement.blocking && announcement.showOnce && store != null) {
+    await store.setDismissedAnnouncement(announcement.id);
+  }
 }

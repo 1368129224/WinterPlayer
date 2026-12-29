@@ -1,0 +1,750 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WinterPlayer 管理后台</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --panel: #131926;
+      --panel-2: #192233;
+      --border: #263248;
+      --text: #e6edf7;
+      --muted: #8ea0bc;
+      --accent: #3b9eff;
+      --accent-hover: #5cb0ff;
+      --ok: #2ecc71;
+      --warn: #f39c12;
+      --danger: #e74c3c;
+      --radius: 10px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .hidden { display: none !important; }
+    .container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 20px;
+    }
+    header h1 { margin: 0; font-size: 20px; font-weight: 600; }
+    .nav { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    button, input, textarea {
+      font: inherit;
+      color: var(--text);
+    }
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      padding: 7px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+      transition: background .15s, border-color .15s;
+    }
+    .btn:hover { background: #223049; border-color: #3a4d6e; }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: #051324; font-weight: 600; }
+    .btn.primary:hover { background: var(--accent-hover); }
+    .btn.danger { border-color: rgba(231,76,60,.45); color: #ff8e82; }
+    .btn.danger:hover { background: rgba(231,76,60,.16); }
+    .btn.sm { padding: 4px 10px; font-size: 12px; }
+    .btn.tab.active { background: var(--accent); border-color: var(--accent); color: #051324; font-weight: 600; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      margin-bottom: 18px;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .stat {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+    }
+    .stat .label { font-size: 12px; color: var(--muted); }
+    .stat .value { font-size: 24px; font-weight: 700; margin-top: 4px; word-break: break-all; }
+    .login-box {
+      max-width: 380px;
+      margin: 12vh auto 0;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 28px;
+    }
+    .login-box h2 { margin: 0 0 8px; font-size: 20px; }
+    .login-box p { margin: 0 0 18px; color: var(--muted); font-size: 13px; }
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+    .field input[type="text"],
+    .field input[type="url"],
+    .field input[type="password"],
+    .field textarea {
+      width: 100%;
+      background: #0d1320;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 11px;
+      font-size: 14px;
+      outline: none;
+    }
+    .field input:focus, .field textarea:focus { border-color: var(--accent); }
+    .field textarea { min-height: 108px; resize: vertical; }
+    .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+    .checks { display: flex; flex-wrap: wrap; gap: 18px; margin: 10px 0 16px; font-size: 13px; }
+    .checks label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+    .toolbar input {
+      flex: 1;
+      min-width: 220px;
+      background: #0d1320;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 11px;
+      font-size: 13px;
+    }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td {
+      text-align: left;
+      padding: 10px 10px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th { color: var(--muted); font-weight: 500; white-space: nowrap; }
+    tr:hover td { background: rgba(59, 158, 255, .04); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+    .muted { color: var(--muted); font-size: 12px; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+    }
+    .badge.ok { color: #6ef0a5; border-color: rgba(46,204,113,.4); background: rgba(46,204,113,.12); }
+    .badge.warn { color: #ffd07a; border-color: rgba(243,156,18,.45); background: rgba(243,156,18,.12); }
+    .badge.danger { color: #ff9c92; border-color: rgba(231,76,60,.45); background: rgba(231,76,60,.12); }
+    .actions { display: flex; gap: 6px; flex-wrap: nowrap; }
+    .msg { font-size: 13px; margin-top: 10px; min-height: 20px; }
+    .msg.err { color: #ff8e82; }
+    .msg.ok { color: #6ef0a5; }
+    pre {
+      background: #0b101b;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      overflow-x: auto;
+      font-size: 12px;
+      margin: 8px 0 0;
+    }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, .68);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+    .modal {
+      width: min(760px, 100%);
+      max-height: 88vh;
+      overflow-y: auto;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+    }
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .modal-head h3 { margin: 0; font-size: 16px; }
+    .kv { display: grid; grid-template-columns: 160px 1fr; gap: 6px 12px; font-size: 13px; }
+    .kv .k { color: var(--muted); }
+    .kv .v { word-break: break-all; }
+    @media (max-width: 640px) {
+      .kv { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div id="loginView" class="login-box hidden">
+    <h2>WinterPlayer 后台</h2>
+    <p id="loginHint">请输入管理员密码登录</p>
+    <form id="loginForm">
+      <div class="field">
+        <label for="passwordInput">管理员密码</label>
+        <input id="passwordInput" type="password" autocomplete="current-password" required>
+      </div>
+      <button type="submit" class="btn primary" style="width:100%">登录</button>
+      <div id="loginMsg" class="msg err"></div>
+    </form>
+  </div>
+
+  <div id="appView" class="container hidden">
+    <header>
+      <h1>WinterPlayer 管理后台</h1>
+      <div class="nav">
+        <button class="btn tab active" data-tab="devices">遥测设备</button>
+        <button class="btn tab" data-tab="announcements">公告管理</button>
+        <button class="btn tab" data-tab="overview">服务状态</button>
+        <button class="btn" id="refreshBtn">刷新</button>
+        <button class="btn danger" id="logoutBtn">退出</button>
+      </div>
+    </header>
+
+    <div class="stats">
+      <div class="stat">
+        <div class="label">设备总数</div>
+        <div class="value" id="statDevices">-</div>
+      </div>
+      <div class="stat">
+        <div class="label">24h 活跃设备</div>
+        <div class="value" id="statActive">-</div>
+      </div>
+      <div class="stat">
+        <div class="label">累计冷启动</div>
+        <div class="value" id="statLaunches">-</div>
+      </div>
+      <div class="stat">
+        <div class="label">当前下发版本</div>
+        <div class="value mono" id="statVersion" style="font-size:18px">-</div>
+      </div>
+    </div>
+
+    <section id="tab-devices">
+      <div class="card">
+        <div class="toolbar">
+          <input id="deviceSearch" type="text" placeholder="搜索品牌 / 型号 / 代号 / Android ID / IP / 版本…">
+          <button class="btn" id="deviceSearchBtn">搜索</button>
+          <span class="muted" id="deviceCountHint"></span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>设备</th>
+                <th>系统 / 硬件</th>
+                <th>App 版本</th>
+                <th>网络 / IP</th>
+                <th>电量</th>
+                <th>启动</th>
+                <th>最近上线 (UTC)</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="devicesBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-announcements" class="hidden">
+      <div class="card">
+        <h3 style="margin:0 0 14px;font-size:16px" id="annFormTitle">发布新公告</h3>
+        <form id="annForm">
+          <input type="hidden" id="annId">
+          <div class="row">
+            <div class="field">
+              <label for="annTitle">公告标题</label>
+              <input id="annTitle" type="text" maxlength="120" placeholder="例如：版本升级通知" value="公告">
+            </div>
+            <div class="field">
+              <label for="annLinkLabel">链接按钮文字（可选）</label>
+              <input id="annLinkLabel" type="text" maxlength="40" placeholder="默认：查看详情">
+            </div>
+          </div>
+          <div class="field">
+            <label for="annLinkUrl">跳转链接（可选，http:// 或 https://）</label>
+            <input id="annLinkUrl" type="url" maxlength="1024" placeholder="https://apk.zooter.qzz.io/?app=winterplayer">
+          </div>
+          <div class="field">
+            <label for="annContent">公告正文（支持多行）</label>
+            <textarea id="annContent" maxlength="4000" required placeholder="输入要向客户端展示的公告内容…"></textarea>
+          </div>
+          <div class="checks">
+            <label><input type="checkbox" id="annEnabled" checked> 立即生效（自动停用旧公告）</label>
+            <label><input type="checkbox" id="annShowOnce" checked> 每台设备仅弹一次</label>
+            <label><input type="checkbox" id="annBlocking"> 强制阻断（仅可退出或跳转链接）</label>
+          </div>
+          <div class="nav">
+            <button type="submit" class="btn primary">保存公告</button>
+            <button type="button" class="btn hidden" id="annCancelEditBtn">取消编辑</button>
+          </div>
+          <div id="annMsg" class="msg"></div>
+        </form>
+      </div>
+
+      <div class="card">
+        <h3 style="margin:0 0 12px;font-size:16px">公告列表</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>状态</th>
+                <th>标题与正文</th>
+                <th>策略</th>
+                <th>更新时间 (UTC)</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="annBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-overview" class="hidden">
+      <div class="card">
+        <h3 style="margin:0 0 8px;font-size:16px">GET /v1/latest 实时响应</h3>
+        <pre id="latestPreview" class="mono"></pre>
+      </div>
+      <div class="card">
+        <h3 style="margin:0 0 8px;font-size:16px">GET /v1/announcement 实时响应</h3>
+        <pre id="announcementPreview" class="mono"></pre>
+      </div>
+      <div class="card">
+        <h3 style="margin:0 0 8px;font-size:16px">APK 目录文件</h3>
+        <div id="apkList" class="muted"></div>
+      </div>
+    </section>
+  </div>
+
+  <div id="detailModal" class="modal-backdrop hidden">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="detailTitle">设备详情</h3>
+        <button class="btn sm" id="closeModalBtn">关闭</button>
+      </div>
+      <div id="detailKv" class="kv"></div>
+      <details style="margin-top:14px">
+        <summary class="muted" style="cursor:pointer">查看原始上报 JSON</summary>
+        <pre id="detailRaw" class="mono"></pre>
+      </details>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      tab: 'devices',
+      devices: [],
+      announcements: [],
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function el(tag, attrs = {}, ...children) {
+      const node = document.createElement(tag);
+      for (const [key, val] of Object.entries(attrs || {})) {
+        if (val === undefined || val === null || val === false) continue;
+        if (key === 'className') {
+          node.className = val;
+        } else if (key === 'style') {
+          node.setAttribute('style', val);
+        } else if (key === 'dataset') {
+          for (const [dk, dv] of Object.entries(val)) node.dataset[dk] = String(dv);
+        } else if (key === 'onClick') {
+          node.addEventListener('click', val);
+        } else {
+          node.setAttribute(key, String(val));
+        }
+      }
+      for (const child of children.flat()) {
+        if (child === undefined || child === null || child === false) continue;
+        node.append(typeof child === 'string' || typeof child === 'number'
+          ? document.createTextNode(String(child))
+          : child);
+      }
+      return node;
+    }
+
+    function emptyRow(colSpan, text) {
+      return el('tr', {},
+        el('td', { colspan: colSpan, className: 'muted', style: 'text-align:center;padding:24px' }, text)
+      );
+    }
+
+    function fmtBytes(n) {
+      const num = Number(n) || 0;
+      if (num <= 0) return '-';
+      const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+      let i = 0;
+      let v = num;
+      while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
+      return `${v.toFixed(i >= 2 ? 1 : 0)} ${units[i]}`;
+    }
+
+    async function api(url, opts = {}) {
+      const resp = await fetch(url, {
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) },
+        ...opts,
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (resp.status === 401 && url !== '/api/admin/login') {
+        showLogin('会话已失效，请重新登录');
+        throw new Error('unauthorized');
+      }
+      if (!resp.ok) {
+        throw new Error(data.error || `HTTP ${resp.status}`);
+      }
+      return data;
+    }
+
+    function showLogin(hint = '请输入管理员密码登录', disableForm = false) {
+      $('appView').classList.add('hidden');
+      $('loginView').classList.remove('hidden');
+      $('loginHint').textContent = hint;
+      $('passwordInput').disabled = disableForm;
+      $('loginForm').querySelector('button').disabled = disableForm;
+      if (!disableForm) $('passwordInput').focus();
+    }
+
+    function showApp() {
+      $('loginView').classList.add('hidden');
+      $('appView').classList.remove('hidden');
+    }
+
+    function switchTab(tab) {
+      state.tab = tab;
+      document.querySelectorAll('.btn.tab').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.tab === tab);
+      });
+      ['devices', 'announcements', 'overview'].forEach((name) => {
+        $(`tab-${name}`).classList.toggle('hidden', name !== tab);
+      });
+    }
+
+    async function loadOverview() {
+      const data = await api('/api/admin/overview');
+      $('statDevices').textContent = data.summary.totalDevices;
+      $('statActive').textContent = data.summary.active24h;
+      $('statLaunches').textContent = data.summary.totalLaunches;
+      $('statVersion').textContent = data.latest.version || '-';
+      $('latestPreview').textContent = JSON.stringify(data.latest, null, 2);
+      $('announcementPreview').textContent = JSON.stringify(data.publicAnnouncement, null, 2);
+      const apkBox = $('apkList');
+      if (!data.apks.length) {
+        apkBox.replaceChildren(document.createTextNode('（当前目录为空）'));
+      } else {
+        apkBox.replaceChildren(...data.apks.map((a) =>
+          el('div', { className: 'mono', style: 'margin:4px 0' }, `${a.name} · ${fmtBytes(a.size)} · ${a.modifiedAt}`)
+        ));
+      }
+    }
+
+    async function loadDevices() {
+      const q = $('deviceSearch').value.trim();
+      const data = await api('/api/admin/devices' + (q ? `?q=${encodeURIComponent(q)}` : ''));
+      state.devices = data.items || [];
+      $('deviceCountHint').textContent = `共 ${state.devices.length} 条`;
+      const tbody = $('devicesBody');
+      if (!state.devices.length) {
+        tbody.replaceChildren(emptyRow(8, '暂无设备记录'));
+        return;
+      }
+      tbody.replaceChildren(...state.devices.map((d, idx) => {
+        const title = `${d.brand || d.manufacturer || ''} ${d.model || ''}`.trim() || d.device_key;
+        const soc = [d.soc_manufacturer, d.soc_model].filter(Boolean).join(' ') || d.hardware || '';
+        const ram = fmtBytes(d.total_ram_bytes);
+        const bat = d.battery_level >= 0 ? `${d.battery_level}%${d.is_charging ? ' ⚡' : ''}` : '-';
+        const hwMeta = [soc, ram !== '-' ? `RAM ${ram}` : ''].filter(Boolean).join(' · ');
+        const netMain = [d.network_type || '-', d.carrier_name || ''].filter(Boolean).join(' · ');
+        return el('tr', {},
+          el('td', {},
+            el('div', {},
+              el('strong', {}, title),
+              d.is_tv ? [' ', el('span', { className: 'badge' }, 'TV')] : null,
+              d.is_emulator ? [' ', el('span', { className: 'badge warn' }, '模拟器')] : null,
+            ),
+            el('div', { className: 'mono muted' }, `${d.device || ''} · ${d.device_key}`),
+          ),
+          el('td', {},
+            el('div', {}, `Android ${d.os_version || '?'} (API ${d.sdk_int || '?'})`),
+            el('div', { className: 'muted' }, hwMeta),
+          ),
+          el('td', { className: 'mono' }, d.app_version || '-'),
+          el('td', {},
+            el('div', {}, netMain),
+            el('div', { className: 'mono muted' }, d.client_ip || '-'),
+          ),
+          el('td', {}, bat),
+          el('td', {}, el('span', { className: 'badge' }, d.launch_count)),
+          el('td', { className: 'mono' }, d.last_seen_at),
+          el('td', {},
+            el('div', { className: 'actions' },
+              el('button', { className: 'btn sm', dataset: { detail: idx } }, '详情'),
+              el('button', { className: 'btn sm danger', dataset: { delDevice: d.device_key } }, '删除'),
+            ),
+          ),
+        );
+      }));
+    }
+
+    function openDeviceDetail(d) {
+      $('detailTitle').textContent = `${d.brand || ''} ${d.model || d.device_key}`.trim();
+      const pairs = [
+        ['设备唯一键', d.device_key],
+        ['Android ID', d.android_id],
+        ['Widevine ID', d.widevine_id],
+        ['Install ID', d.install_id],
+        ['品牌 / 厂商 / 型号', `${d.brand} / ${d.manufacturer} / ${d.model}`],
+        ['代号 / 主板 / 平台', `${d.device} / ${d.board} / ${d.hardware}`],
+        ['SoC / 核数 / ABI', `${d.soc_manufacturer} ${d.soc_model} · ${d.cpu_cores} 核 · ${d.supported_abis}`],
+        ['内存 (可用 / 总计)', `${fmtBytes(d.avail_ram_bytes)} / ${fmtBytes(d.total_ram_bytes)}`],
+        ['存储 (可用 / 总计)', `${fmtBytes(d.avail_storage_bytes)} / ${fmtBytes(d.total_storage_bytes)}`],
+        ['屏幕', `${d.screen_width_px}×${d.screen_height_px} @ ${d.density_dpi}dpi · ${d.refresh_rate_hz}Hz`],
+        ['系统 / 安全补丁', `Android ${d.os_version} (API ${d.sdk_int}) · ${d.security_patch}`],
+        ['ROM 指纹', d.build_fingerprint],
+        ['App 版本 / 包名', `${d.app_version} · ${d.package_name}`],
+        ['安装来源 / 语言 / 时区', `${d.installer_package || '-'} · ${d.locale} · ${d.timezone}`],
+        ['网络 / 运营商 / IP', `${d.network_type} · ${d.carrier_name || '-'} · ${d.client_ip}`],
+        ['电量 / 充电', `${d.battery_level >= 0 ? d.battery_level + '%' : '-'} · ${d.is_charging ? '充电中' : '未充电'}`],
+        ['启动次数', d.launch_count],
+        ['首次 / 最近上线', `${d.first_seen_at} / ${d.last_seen_at}`],
+      ];
+      const kvNodes = [];
+      for (const [k, v] of pairs) {
+        kvNodes.push(el('div', { className: 'k' }, k));
+        kvNodes.push(el('div', { className: 'v mono' }, v));
+      }
+      $('detailKv').replaceChildren(...kvNodes);
+      let pretty = d.raw_json || '{}';
+      try { pretty = JSON.stringify(JSON.parse(pretty), null, 2); } catch (_) {}
+      $('detailRaw').textContent = pretty;
+      $('detailModal').classList.remove('hidden');
+    }
+
+    async function loadAnnouncements() {
+      const data = await api('/api/admin/announcements');
+      state.announcements = data.items || [];
+      const tbody = $('annBody');
+      if (!state.announcements.length) {
+        tbody.replaceChildren(emptyRow(5, '暂无公告'));
+        return;
+      }
+      tbody.replaceChildren(...state.announcements.map((a, idx) => {
+        const statusBadge = el('span', { className: a.enabled ? 'badge ok' : 'badge' }, a.enabled ? '生效中' : '已停用');
+        const flagNodes = [
+          el('span', { className: a.showOnce ? 'badge' : 'badge warn' }, a.showOnce ? '仅弹一次' : '每次弹出'),
+        ];
+        if (a.blocking) {
+          flagNodes.push(' ', el('span', { className: 'badge danger' }, '强制阻断'));
+        }
+        return el('tr', {},
+          el('td', {}, statusBadge),
+          el('td', {},
+            el('div', {},
+              el('strong', {}, a.title),
+              ' ',
+              el('span', { className: 'mono muted' }, a.id),
+            ),
+            el('div', { style: 'white-space:pre-wrap;margin-top:4px' }, a.content),
+            a.linkUrl
+              ? el('div', { className: 'mono muted', style: 'margin-top:4px' }, `链接: ${a.linkLabel || '查看详情'} → ${a.linkUrl}`)
+              : null,
+          ),
+          el('td', {}, ...flagNodes),
+          el('td', { className: 'mono' }, a.updatedAt),
+          el('td', {},
+            el('div', { className: 'actions' },
+              el('button', {
+                className: 'btn sm',
+                dataset: { toggleAnn: a.id, next: a.enabled ? '0' : '1' },
+              }, a.enabled ? '停用' : '启用'),
+              el('button', { className: 'btn sm', dataset: { editAnn: idx } }, '编辑'),
+              el('button', { className: 'btn sm danger', dataset: { delAnn: a.id } }, '删除'),
+            ),
+          ),
+        );
+      }));
+    }
+
+    function resetAnnForm() {
+      $('annId').value = '';
+      $('annTitle').value = '公告';
+      $('annLinkLabel').value = '';
+      $('annLinkUrl').value = '';
+      $('annContent').value = '';
+      $('annEnabled').checked = true;
+      $('annShowOnce').checked = true;
+      $('annBlocking').checked = false;
+      $('annFormTitle').textContent = '发布新公告';
+      $('annCancelEditBtn').classList.add('hidden');
+    }
+
+    function fillAnnForm(a) {
+      $('annId').value = a.id;
+      $('annTitle').value = a.title;
+      $('annLinkLabel').value = a.linkLabel || '';
+      $('annLinkUrl').value = a.linkUrl || '';
+      $('annContent').value = a.content;
+      $('annEnabled').checked = !!a.enabled;
+      $('annShowOnce').checked = !!a.showOnce;
+      $('annBlocking').checked = !!a.blocking;
+      $('annFormTitle').textContent = `编辑公告 (${a.id})`;
+      $('annCancelEditBtn').classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    async function refreshAll() {
+      await Promise.all([loadOverview(), loadDevices(), loadAnnouncements()]);
+    }
+
+    $('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      $('loginMsg').textContent = '';
+      try {
+        await api('/api/admin/login', {
+          method: 'POST',
+          body: JSON.stringify({ password: $('passwordInput').value }),
+        });
+        $('passwordInput').value = '';
+        showApp();
+        await refreshAll();
+      } catch (err) {
+        $('loginMsg').textContent = err.message;
+      }
+    });
+
+    $('logoutBtn').addEventListener('click', async () => {
+      try { await api('/api/admin/logout', { method: 'POST', body: '{}' }); } catch (_) {}
+      showLogin();
+    });
+
+    $('refreshBtn').addEventListener('click', () => refreshAll().catch(() => {}));
+
+    document.querySelectorAll('.btn.tab').forEach((btn) => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    $('deviceSearchBtn').addEventListener('click', () => loadDevices().catch(() => {}));
+    $('deviceSearch').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') loadDevices().catch(() => {});
+    });
+
+    $('devicesBody').addEventListener('click', async (e) => {
+      const detailBtn = e.target.closest('[data-detail]');
+      if (detailBtn) {
+        const item = state.devices[Number(detailBtn.dataset.detail)];
+        if (item) openDeviceDetail(item);
+        return;
+      }
+      const delBtn = e.target.closest('[data-del-device]');
+      if (delBtn) {
+        const key = delBtn.dataset.delDevice;
+        if (!confirm(`确定删除设备记录 ${key} ？`)) return;
+        await api(`/api/admin/devices/${encodeURIComponent(key)}`, { method: 'DELETE' });
+        await Promise.all([loadOverview(), loadDevices()]);
+      }
+    });
+
+    $('closeModalBtn').addEventListener('click', () => $('detailModal').classList.add('hidden'));
+    $('detailModal').addEventListener('click', (e) => {
+      if (e.target === $('detailModal')) $('detailModal').classList.add('hidden');
+    });
+
+    $('annCancelEditBtn').addEventListener('click', resetAnnForm);
+
+    $('annForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msg = $('annMsg');
+      msg.className = 'msg';
+      msg.textContent = '';
+      try {
+        await api('/api/admin/announcements', {
+          method: 'POST',
+          body: JSON.stringify({
+            id: $('annId').value.trim(),
+            title: $('annTitle').value.trim(),
+            content: $('annContent').value.trim(),
+            linkUrl: $('annLinkUrl').value.trim(),
+            linkLabel: $('annLinkLabel').value.trim(),
+            enabled: $('annEnabled').checked,
+            showOnce: $('annShowOnce').checked,
+            blocking: $('annBlocking').checked,
+          }),
+        });
+        resetAnnForm();
+        msg.className = 'msg ok';
+        msg.textContent = '公告已保存';
+        await Promise.all([loadOverview(), loadAnnouncements()]);
+      } catch (err) {
+        msg.className = 'msg err';
+        msg.textContent = err.message;
+      }
+    });
+
+    $('annBody').addEventListener('click', async (e) => {
+      const toggleBtn = e.target.closest('[data-toggle-ann]');
+      if (toggleBtn) {
+        const id = toggleBtn.dataset.toggleAnn;
+        const enabled = toggleBtn.dataset.next === '1';
+        await api(`/api/admin/announcements/${encodeURIComponent(id)}/toggle`, {
+          method: 'POST',
+          body: JSON.stringify({ enabled }),
+        });
+        await Promise.all([loadOverview(), loadAnnouncements()]);
+        return;
+      }
+      const editBtn = e.target.closest('[data-edit-ann]');
+      if (editBtn) {
+        const item = state.announcements[Number(editBtn.dataset.editAnn)];
+        if (item) fillAnnForm(item);
+        return;
+      }
+      const delBtn = e.target.closest('[data-del-ann]');
+      if (delBtn) {
+        const id = delBtn.dataset.delAnn;
+        if (!confirm(`确定删除公告 ${id} ？`)) return;
+        await api(`/api/admin/announcements/${encodeURIComponent(id)}`, { method: 'DELETE' });
+        await Promise.all([loadOverview(), loadAnnouncements()]);
+      }
+    });
+
+    (async () => {
+      try {
+        const me = await api('/api/admin/me');
+        if (!me.configured) {
+          showLogin('服务端尚未设置环境变量 ADMIN_PASSWORD，管理后台已禁用。', true);
+          return;
+        }
+        if (me.authenticated) {
+          showApp();
+          await refreshAll();
+        } else {
+          showLogin();
+        }
+      } catch (err) {
+        showLogin(`无法连接后台接口：${err.message}`);
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -815,6 +815,11 @@ class LocalStore extends ChangeNotifier {
     final String version => version,
     _ => '',
   };
+  String get dismissedAnnouncement =>
+      switch (_settings['dismissedAnnouncement']) {
+        final String id => id,
+        _ => '',
+      };
 
   String get incognitoBrowse {
     if (locked) return 'off';
@@ -1190,6 +1195,8 @@ class LocalStore extends ChangeNotifier {
       _setting('acceptedTerms', version);
   Future<void> setIgnoredUpdate(String version) =>
       _setting('ignoredUpdate', version);
+  Future<void> setDismissedAnnouncement(String id) =>
+      _setting('dismissedAnnouncement', id);
   Future<void> setPlaybackPreferences(PlaybackPreferences value) {
     PlaybackPreferences.fromJson(value.toJson());
     return _userSetting('playback', value.toJson());
@@ -1627,8 +1634,7 @@ class LocalStore extends ChangeNotifier {
           if (!sameDrama(merged, favorite)) {
             (favorites ??= Map.of(_favorites))[drama.id] = merged;
           }
-          final previousState =
-              states?[drama.id] ?? _followStates[drama.id]!;
+          final previousState = states?[drama.id] ?? _followStates[drama.id]!;
           final nextState = previousState.observe(merged);
           if (!_sameFollowState(nextState, previousState)) {
             (states ??= Map.of(_followStates))[drama.id] = nextState;
