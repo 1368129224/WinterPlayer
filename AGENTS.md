@@ -108,8 +108,12 @@ python scripts/extract_bundled_module.py --apk app.apk --module hongguo --out ve
 - 版本号取自 `pubspec.yaml` 的 `version: X.Y.Z+N`；正式版 tag 为 `app-vX.Y.Z-N`（重复 tag 会失败，需先提升版本号）；pre-release 复用固定 tag `app-pre-release`，后缀 `-pre.YYYYMMDD.<sha7>`。
 - 签名已配置：secrets `SIGNING_KEYSTORE_BASE64` / `SIGNING_KEYSTORE_PASSWORD` / `SIGNING_KEY_ALIAS` / `SIGNING_KEY_PASSWORD`，变量 `SIGNING_CERT_SHA256`；构建后校验 v1/v2/v3 签名与证书指纹。未配置时退回 debug 签名并在发布说明标注。
 - 内置模块直接取仓库里的 `vendor/hongguo`，不再需要上游私有仓库权限。
-- 仓库变量：`UPDATE_SERVER_URL`、`PROJECT_URL`、`MODULE_UPDATE_URL`、`MODULE_UPDATE_PUBLIC_KEY`、`PACKAGE_NAME`、`TELEGRAM_GROUP_URL`、`TELEGRAM_CHANNEL_URL`、`SIGNING_CERT_SHA256`、`TELEGRAM_CHAT_ID`。
+- 仓库变量：`UPDATE_SERVER_URL`、`PROJECT_URL`、`MODULE_UPDATE_URL`、`MODULE_UPDATE_PUBLIC_KEY`、`PACKAGE_NAME`、`TELEGRAM_GROUP_URL`、`TELEGRAM_CHANNEL_URL`、`SIGNING_CERT_SHA256`、`TELEGRAM_CHAT_ID`、`APK_SITE_URL`（可选，默认 `https://apk.zooter.qzz.io`）。
 - `checks` job 的 format / analyze / test / vet 均为 `continue-on-error`，只展示不阻塞出包。
+
+`publish-apk-site.yml`（手动触发）
+
+- 从当前分支编译 `arm64-v8a` 签名版 APK（校验 v1/v2/v3 签名与证书指纹，内置 `vendor/hongguo`），直接调用 `POST {APK_SITE_URL}/api/v1/publish` 发布到 `apk.zooter.qzz.io`（`slug=winterplayer`、`category=影音`、`replaceIcon=true`、`directEnabled=true`），不创建 GitHub Release；认证使用 Secret `APK_SITE_TOKEN`。触发时可选填 `description`、`subtitle`、`clear_other_arches`。
 
 `sync-upstream.yml`（每天 18:00 UTC + 手动触发）
 

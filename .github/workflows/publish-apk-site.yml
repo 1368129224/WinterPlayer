@@ -1,0 +1,215 @@
+name: Publish APK to apk-site
+
+on:
+  workflow_dispatch:
+    inputs:
+      description:
+        description: '更新日志（留空则自动生成版本号与提交摘要）'
+        required: false
+        default: ''
+        type: string
+      subtitle:
+        description: '一句话简介（留空则不覆盖站点现有简介）'
+        required: false
+        default: ''
+        type: string
+      clear_other_arches:
+        description: '清空站点上除 arm64-v8a 以外的其他架构安装包'
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-apk-site-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  GOPROXY: https://proxy.golang.org,direct
+  GOSUMDB: sum.golang.org
+  PYTHONUTF8: '1'
+  UPDATE_SERVER_URL: ${{ vars.UPDATE_SERVER_URL }}
+  MODULE_UPDATE_URL: ${{ vars.MODULE_UPDATE_URL }}
+  MODULE_UPDATE_PUBLIC_KEY: ${{ vars.MODULE_UPDATE_PUBLIC_KEY }}
+  PACKAGE_NAME: ${{ vars.PACKAGE_NAME }}
+  PROJECT_URL: ${{ vars.PROJECT_URL }}
+  TELEGRAM_GROUP_URL: ${{ vars.TELEGRAM_GROUP_URL }}
+  TELEGRAM_CHANNEL_URL: ${{ vars.TELEGRAM_CHANNEL_URL }}
+  BUNDLED_MODULES: vendor/hongguo
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 检查内置模块
+        run: |
+          set -euo pipefail
+          if [ ! -f vendor/hongguo/manifest.json ] \
+            || [ ! -f vendor/hongguo/main.js ]; then
+            echo "vendor/hongguo 缺少模块文件，本次构建不内置站源模块。"
+            echo "BUNDLED_MODULES=" >> "$GITHUB_ENV"
+          fi
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: native/go.mod
+          cache-dependency-path: native/go.sum
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.4'
+          channel: stable
+          cache: true
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platforms;android-36"
+          accept-android-sdk-licenses: true
+
+      - run: sdkmanager 'ndk;28.2.13676358'
+
+      - name: 配置 Android 签名
+        id: signing
+        run: |
+          set -euo pipefail
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "未配置 SIGNING_KEYSTORE_BASE64，本次产物使用 debug 签名。" >&2
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" \
+            | tr -d '[:space:]' \
+            | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+
+      - name: 编译 arm64-v8a APK
+        run: python scripts/build_android.py --abi arm64-v8a
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+
+      - name: 校验 APK 签名证书
+        if: steps.signing.outputs.signed == 'true'
+        shell: bash
+        env:
+          CERT_SHA256: ${{ vars.SIGNING_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          expected=$(
+            printf '%s' "$CERT_SHA256" \
+              | tr -d ': ' \
+              | tr '[:upper:]' '[:lower:]'
+          )
+          if [ -z "$expected" ]; then
+            echo "已配置签名证书但未设置仓库变量 SIGNING_CERT_SHA256，无法确认发布证书。" >&2
+            exit 1
+          fi
+          apksigner=$(
+            find "${ANDROID_HOME}/build-tools" -name apksigner -type f \
+              2>/dev/null | sort | tail -n1 || true
+          )
+          if [ -z "$apksigner" ]; then
+            sdkmanager 'build-tools;35.0.0' >/dev/null
+            apksigner=$(
+              find "${ANDROID_HOME}/build-tools" -name apksigner -type f \
+                | sort | tail -n1
+            )
+          fi
+          schemes=(
+            "v1 scheme (JAR signing)"
+            "v2 scheme (APK Signature Scheme v2)"
+            "v3 scheme (APK Signature Scheme v3)"
+          )
+          for apk in dist/android/*-arm64-v8a.apk; do
+            echo "== $(basename "$apk")"
+            if ! output=$(
+              "$apksigner" verify --verbose \
+                --min-sdk-version 21 --print-certs "$apk" 2>&1
+            ); then
+              printf '%s\n' "$output" >&2
+              echo "APK 签名校验失败，已终止。" >&2
+              exit 1
+            fi
+            for scheme in "${schemes[@]}"; do
+              if ! printf '%s\n' "$output" \
+                | grep -Fq "Verified using ${scheme}: true"; then
+                echo "APK 缺少 ${scheme} 签名，已终止。" >&2
+                exit 1
+              fi
+            done
+            normalized=$(
+              printf '%s' "$output" \
+                | tr -d ':' \
+                | tr '[:upper:]' '[:lower:]'
+            )
+            if ! printf '%s' "$normalized" | grep -q "$expected"; then
+              echo "签名证书与发布证书不一致，已终止。" >&2
+              exit 1
+            fi
+          done
+
+      - name: 发布 arm64-v8a APK 到 apk-site
+        shell: bash
+        env:
+          APK_SITE_URL: ${{ vars.APK_SITE_URL || 'https://apk.zooter.qzz.io' }}
+          APK_SITE_TOKEN: ${{ secrets.APK_SITE_TOKEN }}
+          INPUT_DESCRIPTION: ${{ inputs.description }}
+          INPUT_SUBTITLE: ${{ inputs.subtitle }}
+          CLEAR_OTHER_ARCHES: ${{ inputs.clear_other_arches }}
+        run: |
+          set -euo pipefail
+          if [ -z "$APK_SITE_TOKEN" ]; then
+            echo "未配置仓库 Secret APK_SITE_TOKEN，无法发布到 apk-site。" >&2
+            exit 1
+          fi
+          apk=$(ls dist/android/*-arm64-v8a.apk | head -n1)
+          if [ -z "$apk" ] || [ ! -f "$apk" ]; then
+            echo "未找到编译产物 dist/android/*-arm64-v8a.apk。" >&2
+            exit 1
+          fi
+          version=$(sed -n 's/^version:[[:space:]]*//p' pubspec.yaml | head -n1)
+          short_sha=$(git rev-parse --short=7 HEAD)
+          description="$INPUT_DESCRIPTION"
+          if [ -z "$description" ]; then
+            description="自动构建发布 (${version} · ${short_sha})"
+          fi
+
+          args=(
+            -fsSL --fail-with-body
+            -X POST "${APK_SITE_URL%/}/api/v1/publish"
+            -H "Authorization: Bearer ${APK_SITE_TOKEN}"
+            -F "file=@${apk}"
+            -F "slug=winterplayer"
+            -F "arch=arm64-v8a"
+            -F "category=影音"
+            -F "replaceIcon=true"
+            -F "directEnabled=true"
+            -F "clearOtherArches=${CLEAR_OTHER_ARCHES}"
+            -F "description=${description}"
+          )
+          if [ -n "$INPUT_SUBTITLE" ]; then
+            args+=(-F "subtitle=${INPUT_SUBTITLE}")
+          fi
+
+          echo "正在上传 $(basename "$apk") 到 ${APK_SITE_URL%/}/api/v1/publish ..."
+          curl "${args[@]}"
+          echo
